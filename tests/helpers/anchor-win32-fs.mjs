@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// An in-memory path model, also used to exercise Windows paths on POSIX.
+// An in-memory filesystem model for host and Windows path rules.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { win32 } from 'node:path';

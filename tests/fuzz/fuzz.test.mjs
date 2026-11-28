@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
 import { createInterface } from 'node:readline';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const propertyScript = fileURLToPath(new URL('./property-process.mjs', import.meta.url));
+const teardownMs = 1_000;
 
 function setting(name, fallback, minimum, maximum) {
   const raw = process.env[name] ?? String(fallback);
@@ -17,7 +20,7 @@ function setting(name, fallback, minimum, maximum) {
   return value;
 }
 
-function runProperty(name, seed, iterations, { deadline, budgetMs, startupMs }) {
+function runProperty(name, seed, iterations, { deadline, budgetMs, startupMs, spawnChild = spawn }) {
   return new Promise((resolve, reject) => {
     let current;
     let failure;
@@ -39,15 +42,22 @@ function runProperty(name, seed, iterations, { deadline, budgetMs, startupMs }) 
       return;
     }
     const recordFailure = cause => { failure ??= errorWithInput(cause); };
-    const child = spawn(process.execPath, [propertyScript, name, String(seed), String(iterations)], {
+    const child = spawnChild(process.execPath, [propertyScript, name, String(seed), String(iterations)], {
       stdio: ['ignore', 'pipe', 'inherit'],
     });
+    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    let teardownTimer;
     const armWatchdog = () => setTimeout(() => {
       recordFailure(timeout);
+      teardownTimer = setTimeout(() => {
+        lines.close();
+        child.stdout.destroy();
+        child.unref();
+        reject(failure);
+      }, teardownMs);
       watchdogSentKill = child.kill('SIGKILL');
     }, Math.max(0, Math.ceil(deadline - performance.now())));
     let timer = armWatchdog();
-    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
     lines.on('line', line => {
       try {
         const message = JSON.parse(line);
@@ -71,6 +81,7 @@ function runProperty(name, seed, iterations, { deadline, budgetMs, startupMs }) 
     child.on('error', recordFailure);
     child.once('close', (code, signal) => {
       clearTimeout(timer);
+      clearTimeout(teardownTimer);
       if (performance.now() >= deadline) recordFailure(timeout);
       else if (signal) recordFailure(new Error(`Fuzz subprocess was terminated by ${signal}`));
       else if (code !== 0) recordFailure(new Error(`Fuzz subprocess exited with code ${code}`));
@@ -102,6 +113,35 @@ test('fuzz watchdog stops a synchronous native stall', async () => {
     assert.equal(error.signal, 'SIGKILL');
     return true;
   });
+});
+
+test('fuzz watchdog tears down stdout held open after child exit', { timeout: 5_000 }, async t => {
+  const child = new EventEmitter();
+  child.stdout = new PassThrough();
+  child.kill = signal => {
+    queueMicrotask(() => child.emit('exit', null, signal));
+    return true;
+  };
+  child.unref = t.mock.fn();
+  const exited = once(child, 'exit');
+  t.after(() => child.stdout.destroy());
+
+  const budgetMs = 20;
+  await assert.rejects(runProperty('held-stdout', 1, 1, {
+    startupMs: 2_000,
+    budgetMs,
+    spawnChild() {
+      queueMicrotask(() => child.stdout.write('{"operation":"held stdout"}\n'));
+      return child;
+    },
+  }), error => {
+    assert.match(error.message, /"operation":"held stdout"/);
+    assert.equal(error.cause?.message, `Fuzz suite exceeded its ${budgetMs} ms wall-clock budget`);
+    return true;
+  });
+  assert.deepEqual(await exited, [null, 'SIGKILL']);
+  assert.equal(child.stdout.destroyed, true);
+  assert.equal(child.unref.mock.callCount(), 1);
 });
 
 test('fuzz failures preserve assertion details and non-Error throws', async () => {
