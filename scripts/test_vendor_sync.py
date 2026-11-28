@@ -200,15 +200,13 @@ class VendorSyncTests(unittest.TestCase):
         sync = script["sync"]
         work = self.dest.with_suffix(".sync")
 
-        for after_backup, failure in ((True, KeyboardInterrupt), (False, KeyboardInterrupt), (False, OSError)):
-            with self.subTest(after_backup=after_backup, failure=failure):
+        for failure in (KeyboardInterrupt, OSError):
+            with self.subTest(failure=failure):
 
-                def interrupt_move(source, target, after_backup=after_backup, failure=failure):
+                def interrupt_move(source, target, failure=failure):
                     if source == work / "next":
                         raise failure("publication failed")
                     script["rename_no_replace"](source, target)
-                    if after_backup and source == self.dest:
-                        raise failure("backup interrupted")
 
                 with patch.dict(sync.__globals__, rename_no_replace=interrupt_move), self.assertRaises(failure):
                     sync("v0.4.0", self.dest, archive)
@@ -218,6 +216,62 @@ class VendorSyncTests(unittest.TestCase):
 
         self.sync(archive, "0.4.0")
         self.assertEqual(self.pin.read_bytes(), new_pin.read_bytes())
+
+    def test_interrupted_backup_move_leaves_the_backup_for_recovery(self):
+        self.sync(self.archive)
+        script = runpy.run_path(str(SCRIPT))
+        sync = script["sync"]
+        original = script["check"](self.dest)
+        previous = self.dest.with_suffix(".sync") / "previous"
+
+        def interrupt_after_move(source, target):
+            script["rename_no_replace"](source, target)
+            if target == previous:
+                raise KeyboardInterrupt
+
+        with patch.dict(sync.__globals__, rename_no_replace=interrupt_after_move), self.assertRaises(KeyboardInterrupt):
+            sync("v0.3.2", self.dest, self.archive)
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(script["check"](previous), original)
+
+    def test_backup_collision_does_not_restore_a_competing_directory(self):
+        self.sync(self.archive)
+        script = runpy.run_path(str(SCRIPT))
+        sync = script["sync"]
+        original = script["check"](self.dest)
+        previous = self.dest.with_suffix(".sync") / "previous"
+        moved = self.dest.with_name("moved")
+
+        def collide_at_previous(source, target):
+            if target == previous:
+                source.rename(moved)
+                target.mkdir()
+            script["rename_no_replace"](source, target)
+
+        with patch.dict(sync.__globals__, rename_no_replace=collide_at_previous), self.assertRaises(OSError):
+            sync("v0.3.2", self.dest, self.archive)
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(list(previous.iterdir()), [])
+        self.assertEqual(script["check"](moved), original)
+
+    def test_rollback_collision_preserves_the_competing_destination_and_backup(self):
+        self.sync(self.archive)
+        script = runpy.run_path(str(SCRIPT))
+        sync = script["sync"]
+        original = script["check"](self.dest)
+        work = self.dest.with_suffix(".sync")
+
+        def collide_on_rollback(source, target):
+            if source == work / "next":
+                raise KeyboardInterrupt
+            if source == work / "previous":
+                target.mkdir()
+            script["rename_no_replace"](source, target)
+
+        with patch.dict(sync.__globals__, rename_no_replace=collide_on_rollback), self.assertRaises(FileExistsError):
+            sync("v0.3.2", self.dest, self.archive)
+        self.assertEqual(list(self.dest.iterdir()), [])
+        self.assertEqual(script["check"](work / "previous"), original)
 
     def test_publication_failure_preserves_backup_when_destination_reappears(self):
         script = runpy.run_path(str(SCRIPT))
@@ -269,6 +323,31 @@ class VendorSyncTests(unittest.TestCase):
         self.assertEqual(script["check"](self.dest), old_manifest)
         self.assertFalse(self.dest.with_suffix(".sync").exists())
 
+    @unittest.skipUnless(os.name == "posix", "POSIX permissions")
+    def test_sync_preserves_permission_changes_during_staging(self):
+        self.sync(self.archive)
+        script = runpy.run_path(str(SCRIPT))
+        sync = script["sync"]
+        original = script["check"](self.dest)
+
+        for path in (self.dest, self.pin):
+            with self.subTest(path=path.name):
+                changed = stat.S_IMODE(path.stat().st_mode) ^ stat.S_IWGRP
+
+                def chmod_before_backup(source, target, path=path, changed=changed):
+                    if source == self.dest:
+                        path.chmod(changed)
+                    script["rename_no_replace"](source, target)
+
+                with (
+                    patch.dict(sync.__globals__, rename_no_replace=chmod_before_backup),
+                    self.assertRaisesRegex(ValueError, "changed during staging"),
+                ):
+                    sync("v0.3.2", self.dest, self.archive)
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), changed)
+                self.assertEqual(script["check"](self.dest), original)
+                self.assertFalse(self.dest.with_suffix(".sync").exists())
+
     def test_sync_preserves_package_file_added_to_manifest_only_destination(self):
         self.dest.mkdir(parents=True)
         self.pin.write_bytes(self.release_pin.read_bytes())
@@ -305,11 +384,50 @@ class VendorSyncTests(unittest.TestCase):
         self.sync(self.archive)
         self.cli("check")
 
+    def test_local_archive_read_stops_after_the_pinned_size_plus_one(self):
+        sync = runpy.run_path(str(SCRIPT))["sync"]
+        data = self.archive.read_bytes()
+        reader = io.BytesIO(data + b"oversized archive")
+        open_path = Path.open
+
+        def open_archive(path, *args, **kwargs):
+            return reader if path == self.archive else open_path(path, *args, **kwargs)
+
+        with (
+            patch.object(Path, "open", open_archive),
+            patch.object(reader, "read", wraps=reader.read) as read,
+            self.assertRaisesRegex(ValueError, "Archive size or SHA-256 mismatch"),
+        ):
+            sync("v0.3.2", self.dest, self.archive)
+        read.assert_called_once_with(len(data) + 1)
+        self.assertFalse(self.dest.exists())
+
+    def test_unsupported_archive_sizes_are_rejected_before_downloading(self):
+        script = runpy.run_path(str(SCRIPT))
+        manifest = json.loads(self.release_pin.read_bytes())
+        for size in (script["MAX_ARCHIVE_BYTES"] + 1, sys.maxsize + 1):
+            with self.subTest(size=size):
+                pin = json.dumps({**manifest, "archive_bytes": size}).encode("utf-8")
+                self.release_pin.write_bytes(pin)
+                self.sync(self.archive, error="Invalid archive size")
+                with (
+                    patch("urllib.request.OpenerDirector.open", return_value=io.BytesIO(pin)) as opener,
+                    self.assertRaisesRegex(ValueError, "Invalid archive size"),
+                ):
+                    script["sync"]("v0.3.2", self.dest, None)
+                opener.assert_called_once()
+
     def test_download_uses_the_tag_manifest_and_github_archive(self):
         sync = runpy.run_path(str(SCRIPT))["sync"]
-        with patch("urllib.request.OpenerDirector.open") as opener:
-            opener.side_effect = [io.BytesIO(self.release_pin.read_bytes()), io.BytesIO(self.archive.read_bytes())]
+        data = self.archive.read_bytes()
+        reader = io.BytesIO(data)
+        with (
+            patch("urllib.request.OpenerDirector.open") as opener,
+            patch.object(reader, "read", wraps=reader.read) as read,
+        ):
+            opener.side_effect = [io.BytesIO(self.release_pin.read_bytes()), reader]
             sync("v0.3.2", self.dest, None)
+        read.assert_called_once_with(len(data) + 1)
         root = "https://github.com/louiscalata/nisi/releases/download/v0.3.2"
         self.assertEqual(
             [call.args[0] for call in opener.call_args_list], [f"{root}/manifest.json", f"{root}/nisi-0.3.2.tgz"]

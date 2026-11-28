@@ -69,7 +69,7 @@ Merge a pull request only when all five jobs are green. A queued job is not a pa
 - `README.md` — what Nisi is and the demo
 - `docs/README.md` — documentation index
 - `docs/consuming.md` — sync and verify a pinned GitHub release
-- `docs/install.md` — run the CLI from source or from a synced release
+- `docs/install.md` — run the CLI from source or directly from a release archive
 - `docs/workflow-api.md` — task, callbacks, and report
 - `docs/architecture.md` — flow and trust boundaries
 - `docs/local-models.md` — loopback chat, `reasoningEffort`, and what is sent to Jev

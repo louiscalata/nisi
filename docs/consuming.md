@@ -17,6 +17,8 @@ Before committing the bundle, add this rule to the consumer's `.gitattributes` a
 vendor/nisi/** -text !eol
 ```
 
+Add `/vendor/nisi.sync/` to `.gitignore` so Git leaves the sync workspace and retained backup out of commits.
+
 On Windows, stage the generated bundle, then set the CLI's index mode to `100755` before committing so POSIX CI can verify it.
 
 ```sh
@@ -25,7 +27,7 @@ git update-index --chmod=+x vendor/nisi/package/bin/nisi.mjs
 
 Commit the generated `manifest.json` and `package/` together. The schema 1 manifest pins the release version and source commit, the archive URL, size and SHA-256, and the SHA-256 of every file under `package/`. Sync fetches `nisi-<version>.tgz` from the tag's GitHub Release. It checks the archive's size and hash before reading the tarball, then verifies the staged package and its `package.json` name, version, license, and `engines.node` against the manifest. Use the script for every refresh, and never edit `package/` by hand. Sync stops if it finds unlisted entries or if the destination changes while the new bundle is being staged.
 
-For the already-pinned tag, sync uses the committed manifest. For a new pin or a bump, it reads `manifest.json` from the new tag's release assets. Sync preserves the manifest bytes in both cases. Release maintainers publish that schema 1 manifest with the archive, with the full tagged commit and file hashes for the exact published bytes.
+For the already-pinned tag, sync uses the manifest in the destination. Restore the committed manifest if it is missing or corrupt before retrying v0.3.2. For a new pin or a bump, sync reads `manifest.json` from the new tag's release assets. Sync preserves the manifest bytes in both cases and accepts archives up to 64 MiB. Release maintainers publish that schema 1 manifest with the archive, with the full tagged commit and file hashes for the exact published bytes.
 
 For an offline sync, pass `--archive /path/to/nisi-<version>.tgz` and point it at the archive file itself. If the destination does not already pin that tag, put the matching release `manifest.json` next to the local archive. To bump, run `sync` with the new tag, review the generated manifest and package diff, then commit both. Update any consumer-specific version or manifest hash checks as part of that bump.
 
