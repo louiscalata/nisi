@@ -57,6 +57,6 @@ The command line does not run arbitrary repositories. Applications use the workf
 
 ## Call the library
 
-Import `runWorkflow` from `workflow/engine.mjs` in the vendored `package/` directory, or from `nisi/workflow` inside a Nisi source checkout. Start from `examples/workflow.mjs`, then read the [Workflow API](workflow-api.md) for the call shape, the task fields and the callbacks.
+See the [Workflow API](workflow-api.md) for an import example and adjust the path from your importing module to the synced package. The guide also covers the call shape, task fields and callbacks. A Nisi source checkout includes a runnable example at `examples/workflow.mjs`.
 
 For the run journal and its store, see [Run journal and store](run-journal.md).

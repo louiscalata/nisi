@@ -11,8 +11,11 @@ it still validates the returned bytes. It does not retry with an unconstrained
 response when the server refuses that format. See
 [LM Studio's structured-output contract](https://lmstudio.ai/docs/developer/openai-compat/structured-output).
 
+These imports assume the [vendored layout](consuming.md) and a module at the
+consumer's repository root. Adjust the paths relative to your importing module.
+
 ```js
-import { createLocalChatAuthorAdapter, createLocalChatReviewerAdapter } from 'nisi';
+import { createLocalChatAuthorAdapter, createLocalChatReviewerAdapter } from './vendor/nisi/package/index.mjs';
 
 const author = createLocalChatAuthorAdapter({
   id: 'local.author',
@@ -140,7 +143,7 @@ token savings.
 
 ## Jev pre- and post-analysis (optional)
 
-`nisi/adapters/jev-advisor` (a separate module that loads only if you import it) uses Jev, TypeSafe's System One model (a hosted service that returns typed answers and probabilities), to make two judgments around a run.
+`adapters/jev-advisor.mjs` (a separate module that loads only if you import it) uses Jev, TypeSafe's System One model (a hosted service that returns typed answers and probabilities), to make two judgments around a run.
 
 **Version boundary.** The explicit `judge: 'typesafe'` setup below is available in v0.3.2. In v0.3.1, invoking planning or review without a judge uses the hosted client when `TYPESAFE_API_KEY` is set; constructing a reviewer does not send a request. The v0.3.1 harder-task runner requires a judge module and does not use this environment fallback.
 
@@ -150,7 +153,7 @@ Cost depends on the submitted task, candidate size and TypeSafe's current pricin
 
 **Quick setup.** Put your TypeSafe key in `TYPESAFE_API_KEY` and pass the config
 flag `judge: 'typesafe'`. The harder-task runner's matching flag is `--judge typesafe`.
-Nisi then uses its built-in client (`nisi/adapters/jev-client`):
+Nisi then uses its built-in client (`adapters/jev-client.mjs`):
 
 ```bash
 export TYPESAFE_API_KEY=...   # never commit it; the variable alone does not send
@@ -205,7 +208,7 @@ invalid answer is refused with `JEV_RESPONSE_INVALID`; a judge that throws gives
 `JEV_TASK_INVALID`, `JEV_ID_INVALID`, `JEV_GATE_INVALID`, `JEV_THRESHOLD_INVALID`.
 
 ```js
-import { planWithJev, createJevReviewer } from 'nisi/adapters/jev-advisor';
+import { planWithJev, createJevReviewer } from './vendor/nisi/package/adapters/jev-advisor.mjs';
 
 const plan = await planWithJev(task, { judge });          // before the run
 const author = createLocalChatAuthorAdapter({ ...config, ...plan.settings });

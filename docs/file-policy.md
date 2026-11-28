@@ -1,9 +1,16 @@
 # File Access Policy
 
-Import `createFileAccessPolicy` from `nisi/policy` or the package root. This is
-an additive name for `createContentConsent`; the original module, result codes
-and v1 digest remain compatible. Run `node examples/allow-a-file.mjs` for six
-admission/refusal cases without model execution.
+From a module at the root of a project using the [vendored layout](consuming.md),
+import the policy API as shown below. Adjust the path relative to your importing module.
+
+```js
+import { createFileAccessPolicy } from './vendor/nisi/package/policy/file-access.mjs';
+```
+
+The vendored `index.mjs` also exports `createFileAccessPolicy`. This is an additive
+name for `createContentConsent`; the original module, result codes and v1 digest
+remain compatible. In a Nisi source checkout, run `node examples/allow-a-file.mjs`
+for six admission/refusal cases without model execution.
 
 ## Declaration
 

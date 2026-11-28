@@ -27,4 +27,4 @@ Run `check` in CI. It works offline and fails on changed, missing, or extra entr
 
 ## Recover an interrupted sync
 
-If a sync stops without running cleanup, it can leave a sibling `vendor/nisi.sync/` directory. First confirm that no sync is still running for this destination. If `vendor/nisi/` is missing and `vendor/nisi.sync/previous/` exists, move `previous/` back to `vendor/nisi/`. If the destination already exists, leave it in place. Move the remaining `vendor/nisi.sync/` directory aside to an unused path and rerun sync with the intended tag. Keep the moved directory until `check` passes.
+An interrupted sync or a failed rollback can leave a sibling `vendor/nisi.sync/` directory with the prior bundle in `previous/`. First confirm that no sync is still running for this destination. If `vendor/nisi/` is missing and `vendor/nisi.sync/previous/` exists, move `previous/` back to `vendor/nisi/`. If the destination already exists, leave it in place. Move the remaining `vendor/nisi.sync/` directory aside to an unused path and rerun sync with the intended tag. Keep the moved directory until `check` passes.

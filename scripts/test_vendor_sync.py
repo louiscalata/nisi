@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import os
 import runpy
 import subprocess
 import sys
@@ -80,6 +81,8 @@ class VendorSyncTests(unittest.TestCase):
     def test_sync_preserves_manifest_format_and_repairs_from_existing_pin(self):
         self.sync(self.archive)
         self.assertEqual(self.pin.read_bytes(), self.release_pin.read_bytes())
+        if os.name == "posix":
+            self.assertEqual((self.dest / "package/bin/nisi.mjs").stat().st_mode & 0o111, 0o111)
         self.release_pin.unlink()
         (self.dest / "package/index.mjs").write_bytes(b"changed")
         self.sync(self.archive)
@@ -162,6 +165,30 @@ class VendorSyncTests(unittest.TestCase):
 
         self.sync(archive, "0.4.0")
         self.assertEqual(self.pin.read_bytes(), new_pin.read_bytes())
+
+    def test_publication_failure_preserves_backup_when_destination_reappears(self):
+        self.sync(self.archive)
+        script = runpy.run_path(str(SCRIPT))
+        old_manifest = script["check"](self.dest)
+        archive, _ = release(self.root, "0.4.0")
+        work = self.dest.with_suffix(".sync")
+        rename = Path.rename
+        concurrent_file = self.dest / "other"
+
+        def fail_publication(path, target):
+            if path == work / "next":
+                self.dest.mkdir()
+                concurrent_file.write_bytes(b"concurrent destination")
+                raise FileExistsError("publication failed")
+            return rename(path, target)
+
+        with (
+            patch.object(Path, "rename", fail_publication),
+            self.assertRaisesRegex(FileExistsError, "publication failed"),
+        ):
+            script["sync"]("v0.4.0", self.dest, archive)
+        self.assertEqual(script["check"](work / "previous"), old_manifest)
+        self.assertEqual(concurrent_file.read_bytes(), b"concurrent destination")
 
     def test_existing_sync_workspace_is_preserved_for_recovery(self):
         self.sync(self.archive)
