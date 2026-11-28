@@ -101,6 +101,9 @@ Nisi validates what adapters report. It does not prove that a callback did the w
 
 ## Outcomes
 
+See the [failure policy](failure-policy.md) for the boundaries of these outcomes
+and the errors that surface as exceptions or integrity refusals.
+
 `COMPLETED` means every configured required stage supplied valid passing
 evidence for the current candidate. It does not authorize applying files or
 shipping a release.

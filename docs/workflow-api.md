@@ -181,6 +181,9 @@ their assertions or models, performed independent review, or reported honestly.
 
 ## Outcomes, deadlines and repairs
 
+See the [failure policy](failure-policy.md) for the distinction between reports,
+exceptions and storage or integrity refusals.
+
 | Outcome | Meaning |
 |---|---|
 | COMPLETED | All configured required stages supplied valid PASS evidence |

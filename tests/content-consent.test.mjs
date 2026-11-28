@@ -282,6 +282,22 @@ test('the consent digest is pinned to its v1 domain string', () => {
   assert.equal(createContentConsent(escaped, { clock: () => 0 }).code, 'CONSENT_NONCANONICAL');
 });
 
+test('unexpected hashing failures during grant construction throw', t => {
+  const grantBytes = bytesOf(declaration(path.resolve('consent-fixture')));
+  const hash = Object.getPrototypeOf(createHash('sha256'));
+  const update = hash.update;
+  const failure = new Error('hash failed');
+  for (const failDuringCanonicalization of [true, false]) {
+    const mock = t.mock.method(hash, 'update', function (input, ...args) {
+      if (failDuringCanonicalization || Buffer.isBuffer(input)) throw failure;
+      return update.call(this, input, ...args);
+    });
+    try {
+      assert.throws(() => createContentConsent(grantBytes, { clock: () => 0 }), error => error === failure);
+    } finally { mock.mock.restore(); }
+  }
+});
+
 test('later clock failures are named refusals and status samples the clock once', () => {
   const root = tempRoot(), filePath = write(root, 'clock.txt', 'clock');
   for (const operation of ['admitContent', 'status']) {

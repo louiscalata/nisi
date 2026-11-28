@@ -18,6 +18,7 @@ Start with the [project README](../README.md) for what Nisi is and how to run th
 | Document | Read it when |
 |---|---|
 | [Architecture](architecture.md) | You want the terms, execution flow, components and trust boundaries. |
+| [Failure policy](failure-policy.md) | You want to know when a run returns an outcome, when an operation throws, and when a host must stop on an integrity or storage refusal. |
 | [Journal anchor design](design/journal-anchor.md) | You want the reasoning behind the host-held anchor that detects journal rollback and rewrite (review item R1). The recommended design is implemented in `history/run-journal-anchor-v1.mjs`; the guide is under Anchor in the run journal page. |
 | [Component names and core design](naming-and-core-design.md) | You want to know why components are named as they are and which legacy names still work. |
 | [Benchmarks](benchmarks.md) | You want the measured token use, the package size comparison and their limits. |
