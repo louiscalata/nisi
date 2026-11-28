@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 SCRIPT = Path(__file__).with_name("vendor-sync.py")
@@ -76,18 +77,22 @@ class VendorSyncTests(unittest.TestCase):
         else:
             self.assertEqual(result.returncode, 1, result.stderr)
             self.assertIn(error, result.stderr)
+        return result
 
     def sync(self, archive, version="0.3.2", error=None):
-        self.cli("sync", "--tag", f"v{version}", "--archive", str(archive), error=error)
+        return self.cli("sync", "--tag", f"v{version}", "--archive", str(archive), error=error)
 
     def test_sync_preserves_manifest_format_and_repairs_from_existing_pin(self):
         self.sync(self.archive)
         self.assertEqual(self.pin.read_bytes(), self.release_pin.read_bytes())
         if os.name == "posix":
             self.assertEqual((self.dest / "package/bin/nisi.mjs").stat().st_mode & 0o111, 0o111)
+        compact_pin = json.dumps(json.loads(self.pin.read_bytes()), separators=(",", ":")).encode("utf-8")
+        self.pin.write_bytes(compact_pin)
         self.release_pin.unlink()
         (self.dest / "package/index.mjs").write_bytes(b"changed")
         self.sync(self.archive)
+        self.assertEqual(self.pin.read_bytes(), compact_pin)
         self.cli("check")
 
     def test_check_rejects_changed_missing_and_extra_entries(self):
@@ -119,9 +124,38 @@ class VendorSyncTests(unittest.TestCase):
         cli.chmod(stat.S_IMODE(cli.stat().st_mode) & ~stat.S_IXUSR)
         self.cli("check", error="Expected an owner-executable CLI")
 
+    def test_windows_check_requires_cli_without_requiring_execute_bits(self):
+        self.sync(self.archive)
+        check = runpy.run_path(str(SCRIPT))["check"]
+        cli = self.dest / "package/bin/nisi.mjs"
+        cli.chmod(0o644)
+        with patch.dict(check.__globals__, os=SimpleNamespace(name="nt")):
+            manifest = check(self.dest)
+            cli.unlink()
+            cli.parent.rmdir()
+            del manifest["files"]["bin/nisi.mjs"]
+            self.pin.write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Manifest must include bin/nisi.mjs"):
+                check(self.dest)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory permissions")
+    def test_sync_reports_publication_and_retains_readonly_backup(self):
+        self.sync(self.archive)
+        old_pin = self.pin.read_bytes()
+        (self.dest / "package/bin").chmod(0o555)
+        archive, new_pin = release(self.root, "0.4.0")
+        previous = self.dest.with_suffix(".sync") / "previous"
+        result = self.sync(archive, "0.4.0")
+        self.assertIn("Published", result.stderr)
+        self.assertIn(f"Previous bundle retained at {previous}", result.stderr)
+        self.assertEqual(self.pin.read_bytes(), new_pin.read_bytes())
+        self.assertEqual((previous / "manifest.json").read_bytes(), old_pin)
+        self.cli("check")
+
     def test_sync_bumps_to_the_new_tag(self):
         self.sync(self.archive)
         archive, pin = release(self.root, "0.4.0")
+        pin.write_bytes(json.dumps(json.loads(pin.read_bytes())).encode("utf-8") + b"\r\n")
         self.sync(archive, "0.4.0")
         self.assertEqual(self.pin.read_bytes(), pin.read_bytes())
         self.cli("check")
