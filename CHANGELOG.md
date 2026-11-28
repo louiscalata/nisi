@@ -5,7 +5,7 @@ public source tree and does not include private experiments.
 
 ## Unreleased
 
-- Tests: `npm run test:fuzz` runs bounded, seeded checks for canonical JSON, workflow reports, and journal, store, and anchor readers. The Linux and Windows Node.js CI jobs run it as a separate step (PR #132). The full command was `NOT_RUN` locally because the watchdog test terminates a subprocess.
+- Tests: `npm run test:fuzz` runs bounded, seeded checks for canonical JSON, workflow reports, and journal, store, and anchor readers. The Linux and Windows Node.js CI jobs run it as a separate step (PR #132).
 
 - Docs: `docs/install.md` now describes v0.3.2: running the release archive directly after checking it against `SHA256SUMS`, cloning the v0.3.2 tag, and installing the downloaded `nisi-0.3.2.tgz` file into a project, matching the README quick start (PR #78).
 
