@@ -42,10 +42,11 @@ See [workflow/contracts.mjs](../workflow/contracts.mjs),
   the workflow outcome in place and record the storage code. Cancellation or
   deadline expiry during a storage attempt can set the final outcome to
   `CANCELLED` or `TIMED_OUT`. If the separate deadline for required terminal
-  report storage expires, `outcome` becomes `TIMED_OUT`, `reportStoreCode` is
-  `DEADLINE_EXCEEDED`, and `workflowOutcome` retains the original result
-  (`CANCELLED` or `TIMED_OUT`). The host must check the acknowledgement when
-  it depends on storage.
+  report storage expires, `outcome` becomes `TIMED_OUT` and both `code` and
+  `reportStoreCode` are `DEADLINE_EXCEEDED`. `workflowOutcome` retains the original
+  result. After cancellation, `workflowOutcome` remains `CANCELLED` and `code`
+  changes from `ABORTED`. The host must check the acknowledgement when it depends
+  on storage.
   See [workflow/engine.mjs](../workflow/engine.mjs) and
   [Run report and storage](workflow-api.md#run-report-and-storage).
 - **File access consent.** The grant is held in memory. Malformed declarations,
@@ -84,13 +85,16 @@ See [workflow/contracts.mjs](../workflow/contracts.mjs),
 ## Exceptions
 
 Programmer errors and internal invariant failures outside the defined reporting
-boundaries should propagate. Direct task and candidate factories throw
-`WorkflowInputError` for contract violations. `runWorkflow` handles intake and
-adapter errors, while errors outside those guards can reject the call, for
-example during final report freezing. Keep callback diagnostics on the host
-side because a programmer error thrown by a callback still goes through the
-adapter boundary. See [workflow/contracts.mjs](../workflow/contracts.mjs)
-and [workflow/engine.mjs](../workflow/engine.mjs).
+boundaries should propagate. Explicit contract validation in
+`createTaskSpecification` and `createCandidate` throws `WorkflowInputError` when
+it rejects input. Exceptions raised before validation propagate directly. For
+example, `createCandidate(validCandidate, null)` throws a native `TypeError`
+during argument destructuring. `runWorkflow` handles intake and adapter errors,
+while errors outside those guards can reject the call, for example during final
+report freezing. Keep callback diagnostics on the host side because a programmer
+error thrown by a callback still goes through the adapter boundary.
+See [workflow/contracts.mjs](../workflow/contracts.mjs) and
+[workflow/engine.mjs](../workflow/engine.mjs).
 
 The journal factory throws `CONFIG` for malformed configuration. Journal
 methods throw `ENTRY` for malformed entries or `TIME` for invalid time.

@@ -251,10 +251,10 @@ The extra budget can extend the call beyond `totalDeadlineMs`.
 
 A valid PASS receipt preserves the terminal outcome and sets `reportStored` to
 true. If this storage attempt expires, its signal is aborted, the final outcome
-is TIMED_OUT and `reportStoreCode` is `DEADLINE_EXCEEDED`; `workflowOutcome`
-continues to identify the original outcome. Other required-store failures make
-the final outcome BLOCKED. A timer cannot interrupt synchronous JavaScript;
-late results, including receipts copied after the deadline, are rejected.
+is TIMED_OUT and both `code` and `reportStoreCode` are `DEADLINE_EXCEEDED`.
+`workflowOutcome` continues to identify the original outcome. Other required-store
+failures make the final outcome BLOCKED. A timer cannot interrupt synchronous
+JavaScript. Late results, including receipts copied after the deadline, are rejected.
 
 For every other outcome, and whenever `requireReportStore` is false, storage
 continues to use the run's remaining deadline and cancellation signal;
