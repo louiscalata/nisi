@@ -1,9 +1,15 @@
 # Workflow API
 
-Nisi is a Node.js ES module library. Import `runWorkflow`, `createCandidate`, and
-`createTaskSpecification` from `nisi/workflow` when installed; in a source checkout,
-`./workflow/engine.mjs` is the same module. Run `npm run example:workflow` for a
-complete executable example. See [Install and use](install.md) for installation.
+Nisi is a Node.js ES module library. After [vendoring a GitHub release](consuming.md),
+import the workflow API from the consumer's repository root.
+
+```js
+import { runWorkflow, createCandidate, createTaskSpecification } from './vendor/nisi/package/workflow/engine.mjs';
+```
+
+Adjust the path relative to your importing module. In a Nisi source checkout, the
+module is at `./workflow/engine.mjs`, and `npm run example:workflow` runs a complete example.
+See [Install and use](install.md) for installation.
 
 The orchestrator is `runWorkflow`. It runs one task through the stages and returns the report; see the [Architecture glossary](architecture.md#glossary).
 
@@ -265,7 +271,12 @@ COMPLETED is not a claim of universal correctness or permission to apply or ship
 
 ## Stable workflow serialization
 
-Import `stableStringify` and `cloneFreeze` from `nisi/workflow/contracts.mjs`.
+Use these imports from the consumer's repository root.
+
+```js
+import { stableStringify, cloneFreeze } from './vendor/nisi/package/workflow/contracts.mjs';
+```
+
 For acyclic data within the [workflow snapshot limits](#task-specification),
 `stableStringify(value)` returns compact JSON before or after freezing. It
 accepts null, booleans, strings, finite numbers, ordinary arrays with an own

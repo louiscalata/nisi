@@ -16,10 +16,12 @@ SCRIPT = Path(__file__).with_name("vendor-sync.py")
 FILES = {"index.mjs": b"export {};\n", "bin/nisi.mjs": b"#!/usr/bin/env node\n"}
 
 
-def release(directory, version, entries=None, **overrides):
+def release(directory, version, entries=None, *, files=None, **overrides):
+    if files is None:
+        files = {**FILES, "package.json": json.dumps({"name": "nisi", "version": version}).encode("utf-8")}
     archive = directory / f"nisi-{version}.tgz"
     with tarfile.open(archive, "w:gz") as bundle:
-        for name, data in entries if entries is not None else FILES.items():
+        for name, data in entries if entries is not None else files.items():
             member = tarfile.TarInfo(f"package/{name}")
             member.mode = 0o755 if name.startswith("bin/") else 0o644
             if data is None:
@@ -34,7 +36,7 @@ def release(directory, version, entries=None, **overrides):
         "archive_bytes": archive.stat().st_size,
         "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
         "archive_url": f"{base}/download/v{version}/{archive.name}",
-        "files": {name: hashlib.sha256(data).hexdigest() for name, data in FILES.items()},
+        "files": {name: hashlib.sha256(data).hexdigest() for name, data in files.items()},
         "license": "Apache-2.0",
         "name": "nisi",
         "node_requirement": ">=22",
@@ -101,14 +103,30 @@ class VendorSyncTests(unittest.TestCase):
         self.assertEqual(self.pin.read_bytes(), pin.read_bytes())
         self.cli("check")
 
-    def test_failed_sync_leaves_the_old_pin_and_package_intact(self):
+    def test_sync_rejects_missing_or_mislabeled_package_metadata(self):
         self.sync(self.archive)
         old_pin = self.pin.read_bytes()
         cases = (
-            (list(FILES.items()) + [("../escape", b"outside")], {}, "Unsafe package path"),
+            (FILES, "Manifest must include package.json"),
+            ({**FILES, "package.json": b'{"name":"other","version":"0.4.0"}'}, "name or version does not match"),
+            ({**FILES, "package.json": b'{"name":"nisi","version":"0.3.2"}'}, "name or version does not match"),
+        )
+        for files, error in cases:
+            with self.subTest(files=files):
+                archive, _ = release(self.root, "0.4.0", files=files)
+                self.sync(archive, "0.4.0", error=error)
+                self.assertEqual(self.pin.read_bytes(), old_pin)
+                self.cli("check")
+
+    def test_failed_sync_leaves_the_old_pin_and_package_intact(self):
+        self.sync(self.archive)
+        old_pin = self.pin.read_bytes()
+        files = {**FILES, "package.json": b'{"name": "nisi", "version": "0.4.0"}'}
+        cases = (
+            (list(files.items()) + [("../escape", b"outside")], {}, "Unsafe package path"),
             ([("index.mjs", None)], {}, "Unexpected archive entry"),
-            ([("index.mjs", b"changed"), ("bin/nisi.mjs", FILES["bin/nisi.mjs"])], {}, "File hash mismatch"),
-            (list(FILES.items()), {"archive_sha256": "0" * 64}, "SHA-256 mismatch"),
+            (list({**files, "index.mjs": b"changed"}.items()), {}, "File hash mismatch"),
+            (list(files.items()), {"archive_sha256": "0" * 64}, "SHA-256 mismatch"),
         )
         for entries, overrides, error in cases:
             with self.subTest(error=error):
@@ -116,6 +134,47 @@ class VendorSyncTests(unittest.TestCase):
                 self.sync(archive, "0.4.0", error=error)
                 self.assertEqual(self.pin.read_bytes(), old_pin)
                 self.cli("check")
+
+    def test_publication_failure_restores_the_old_bundle_and_allows_retry(self):
+        self.sync(self.archive)
+        old_pin = self.pin.read_bytes()
+        archive, new_pin = release(self.root, "0.4.0")
+        sync = runpy.run_path(str(SCRIPT))["sync"]
+        work = self.dest.with_suffix(".sync")
+        rename = Path.rename
+
+        for after_backup, failure in ((True, KeyboardInterrupt), (False, KeyboardInterrupt), (False, OSError)):
+            with self.subTest(after_backup=after_backup, failure=failure):
+
+                def fail_rename(path, target, after_backup=after_backup, failure=failure):
+                    if after_backup and path == self.dest:
+                        rename(path, target)
+                        raise failure("backup interrupted")
+                    if path == work / "next":
+                        raise failure("publication failed")
+                    return rename(path, target)
+
+                with patch.object(Path, "rename", fail_rename), self.assertRaises(failure):
+                    sync("v0.4.0", self.dest, archive)
+                self.assertEqual(self.pin.read_bytes(), old_pin)
+                self.assertFalse(work.exists())
+                self.cli("check")
+
+        self.sync(archive, "0.4.0")
+        self.assertEqual(self.pin.read_bytes(), new_pin.read_bytes())
+
+    def test_existing_sync_workspace_is_preserved_for_recovery(self):
+        self.sync(self.archive)
+        work = self.dest.with_suffix(".sync")
+        work.mkdir()
+        previous = self.dest.rename(work / "previous")
+        self.sync(self.archive, error="Sync workspace already exists")
+        self.assertFalse(self.dest.exists())
+
+        previous.rename(self.dest)
+        work.rename(work.with_suffix(".saved"))
+        self.sync(self.archive)
+        self.cli("check")
 
     def test_download_uses_the_tag_manifest_and_github_archive(self):
         sync = runpy.run_path(str(SCRIPT))["sync"]
