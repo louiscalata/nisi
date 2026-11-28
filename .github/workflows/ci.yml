@@ -45,7 +45,7 @@ jobs:
         run: node docs/editor/check-editor.mjs ./index-typing-revision.html
 
   python:
-    # The Python scripts are benchmark generators and chart renderers; none ships in the npm package.
+    # Python tooling stays in the source checkout.
     # Ruff is pinned so a Ruff release cannot change the result. Bump it in its own pull request.
     runs-on: ubuntu-latest
     steps:

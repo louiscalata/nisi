@@ -20,7 +20,8 @@ FILES = {"index.mjs": b"export {};\n", "bin/nisi.mjs": b"#!/usr/bin/env node\n"}
 
 def release(directory, version, entries=None, *, files=None, **overrides):
     if files is None:
-        files = {**FILES, "package.json": json.dumps({"name": "nisi", "version": version}).encode("utf-8")}
+        metadata = {"name": "nisi", "version": version, "license": "Apache-2.0", "engines": {"node": ">=22"}}
+        files = {**FILES, "package.json": json.dumps(metadata).encode("utf-8")}
     archive = directory / f"nisi-{version}.tgz"
     with tarfile.open(archive, "w:gz") as bundle:
         for name, data in entries if entries is not None else files.items():
@@ -100,6 +101,17 @@ class VendorSyncTests(unittest.TestCase):
         (self.dest / "package/extra").mkdir()
         self.cli("check", error="Package entries differ")
 
+    def test_check_rejects_manifest_license_or_node_requirement_mismatch(self):
+        self.sync(self.archive)
+        manifest = json.loads(self.pin.read_bytes())
+        for field, value, error in (
+            ("license", "MIT", "license does not match"),
+            ("node_requirement", ">=99", "engines.node does not match"),
+        ):
+            with self.subTest(field=field):
+                self.pin.write_text(json.dumps({**manifest, field: value}), encoding="utf-8")
+                self.cli("check", error=error)
+
     @unittest.skipUnless(os.name == "posix", "POSIX execute bits")
     def test_check_rejects_cli_missing_owner_execute_bit(self):
         self.sync(self.archive)
@@ -150,22 +162,21 @@ class VendorSyncTests(unittest.TestCase):
         self.sync(self.archive)
         old_pin = self.pin.read_bytes()
         archive, new_pin = release(self.root, "0.4.0")
-        sync = runpy.run_path(str(SCRIPT))["sync"]
+        script = runpy.run_path(str(SCRIPT))
+        sync = script["sync"]
         work = self.dest.with_suffix(".sync")
-        rename = Path.rename
 
         for after_backup, failure in ((True, KeyboardInterrupt), (False, KeyboardInterrupt), (False, OSError)):
             with self.subTest(after_backup=after_backup, failure=failure):
 
-                def fail_rename(path, target, after_backup=after_backup, failure=failure):
-                    if after_backup and path == self.dest:
-                        rename(path, target)
-                        raise failure("backup interrupted")
-                    if path == work / "next":
+                def interrupt_move(source, target, after_backup=after_backup, failure=failure):
+                    if source == work / "next":
                         raise failure("publication failed")
-                    return rename(path, target)
+                    script["rename_no_replace"](source, target)
+                    if after_backup and source == self.dest:
+                        raise failure("backup interrupted")
 
-                with patch.object(Path, "rename", fail_rename), self.assertRaises(failure):
+                with patch.dict(sync.__globals__, rename_no_replace=interrupt_move), self.assertRaises(failure):
                     sync("v0.4.0", self.dest, archive)
                 self.assertEqual(self.pin.read_bytes(), old_pin)
                 self.assertFalse(work.exists())
@@ -175,47 +186,77 @@ class VendorSyncTests(unittest.TestCase):
         self.assertEqual(self.pin.read_bytes(), new_pin.read_bytes())
 
     def test_publication_failure_preserves_backup_when_destination_reappears(self):
-        self.sync(self.archive)
         script = runpy.run_path(str(SCRIPT))
-        old_manifest = script["check"](self.dest)
+        sync = script["sync"]
+        for nonempty in (False, True):
+            sync("v0.3.2", self.dest.with_name(str(nonempty)), self.archive)
         archive, _ = release(self.root, "0.4.0")
-        work = self.dest.with_suffix(".sync")
-        rename = Path.rename
-        concurrent_file = self.dest / "other"
 
-        def fail_publication(path, target):
-            if path == work / "next":
-                self.dest.mkdir()
-                concurrent_file.write_bytes(b"concurrent destination")
-                raise FileExistsError("publication failed")
-            return rename(path, target)
+        for nonempty in (False, True):
+            with self.subTest(nonempty=nonempty):
+                dest = self.dest.with_name(str(nonempty))
+                old_manifest = script["check"](dest)
+                work = dest.with_suffix(".sync")
 
-        with patch.object(Path, "rename", fail_publication):
-            with self.assertRaisesRegex(FileExistsError, "publication failed"):
-                script["sync"]("v0.4.0", self.dest, archive)
-        self.assertEqual(script["check"](work / "previous"), old_manifest)
-        self.assertEqual(concurrent_file.read_bytes(), b"concurrent destination")
+                def interrupt_publication(source, target, work=work, nonempty=nonempty):
+                    if source == work / "next":
+                        target.mkdir()
+                        if nonempty:
+                            (target / "other").write_bytes(b"concurrent destination")
+                    script["rename_no_replace"](source, target)
+
+                with patch.dict(sync.__globals__, rename_no_replace=interrupt_publication):
+                    with self.assertRaises(FileExistsError):
+                        sync("v0.4.0", dest, archive)
+                self.assertEqual(script["check"](work / "previous"), old_manifest)
+                if nonempty:
+                    self.assertEqual((dest / "other").read_bytes(), b"concurrent destination")
+                else:
+                    self.assertEqual(list(dest.iterdir()), [])
 
     def test_sync_preserves_extra_entry_added_during_staging(self):
         self.sync(self.archive)
         archive, _ = release(self.root, "0.4.0")
         script = runpy.run_path(str(SCRIPT))
         old_manifest = script["check"](self.dest)
-        rename = Path.rename
+        sync = script["sync"]
         extra = self.dest / "extra"
 
-        def add_file_before_backup(path, target):
-            if path == self.dest:
+        def add_file_before_backup(source, target):
+            if source == self.dest:
                 extra.write_bytes(b"added during staging")
-            return rename(path, target)
+            script["rename_no_replace"](source, target)
 
-        with patch.object(Path, "rename", add_file_before_backup):
+        with patch.dict(sync.__globals__, rename_no_replace=add_file_before_backup):
             with self.assertRaisesRegex(ValueError, "Expected a dedicated vendor destination"):
-                script["sync"]("v0.4.0", self.dest, archive)
+                sync("v0.4.0", self.dest, archive)
         self.assertEqual(extra.read_bytes(), b"added during staging")
         extra.unlink()
         self.assertEqual(script["check"](self.dest), old_manifest)
         self.assertFalse(self.dest.with_suffix(".sync").exists())
+
+    def test_sync_preserves_package_file_added_to_manifest_only_destination(self):
+        self.dest.mkdir(parents=True)
+        self.pin.write_bytes(self.release_pin.read_bytes())
+        archive, _ = release(self.root, "0.4.0")
+        script = runpy.run_path(str(SCRIPT))
+        sync = script["sync"]
+        package = self.dest / "package"
+
+        def add_package_file(source, target):
+            if source == self.dest:
+                package.write_bytes(b"added during staging")
+            script["rename_no_replace"](source, target)
+
+        with patch.dict(sync.__globals__, rename_no_replace=add_package_file):
+            with self.assertRaisesRegex(ValueError, "package directory"):
+                sync("v0.4.0", self.dest, archive)
+        self.assertEqual(package.read_bytes(), b"added during staging")
+        self.assertEqual(json.loads(self.pin.read_bytes())["version"], "0.3.2")
+        self.assertFalse(self.dest.with_suffix(".sync").exists())
+        package.unlink()
+        self.sync(archive, "0.4.0")
+        self.cli("check")
 
     def test_existing_sync_workspace_is_preserved_for_recovery(self):
         self.sync(self.archive)
