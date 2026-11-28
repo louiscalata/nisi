@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// An in-memory filesystem model for host and Windows path rules.
+// An in-memory filesystem model for POSIX and Windows path rules.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { win32 } from 'node:path';
@@ -61,8 +61,8 @@ export function memoryAnchorFixture(paths, { realpath = 'absent', readlink = 'pr
 
   // This oracle deliberately differs from the production component walker:
   // normalize the complete syscall argument FIRST, then replace the first link
-  // prefix by its target and recurse. Thus alias\\. and alias\\.. demonstrate
-  // Windows normalization even though the host running this model is POSIX.
+  // prefix by its target and recurse. The supplied path module determines how
+  // dot and parent components are normalized.
   const lookup = (input, followFinal = true, seen = new Set()) => {
     const normalized = paths.normalize(input);
     if (!paths.isAbsolute(normalized)) throw failure('EINVAL');

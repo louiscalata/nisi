@@ -114,9 +114,10 @@ function reportProperty(next) {
   };
 }
 
-function journalProperty(next) {
+function journalProperty(next, recordSetup) {
   const ids = ['entry-a', 'entry-b', 'entry-c'];
   const serialized = build(ids);
+  recordSetup('baseline journal setup', serialized);
   const original = Buffer.from(serialized);
   const fixture = memoryAnchorFixture(path, { realpath: 'present' });
   const { fs, options, journalPath, anchorDir, file } = fixture;

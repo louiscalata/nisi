@@ -55,7 +55,11 @@ function runProperty(name, seed, iterations, { deadline, budgetMs, startupMs, sp
         child.unref();
         reject(failure);
       }, teardownMs);
-      watchdogSentKill = child.kill('SIGKILL');
+      try {
+        watchdogSentKill = child.kill('SIGKILL');
+      } catch (error) {
+        recordFailure(error);
+      }
     }, Math.max(0, Math.ceil(deadline - performance.now())));
     let timer = armWatchdog();
     lines.on('line', line => {
@@ -140,6 +144,33 @@ test('fuzz watchdog tears down stdout held open after child exit', { timeout: 5_
     return true;
   });
   assert.deepEqual(await exited, [null, 'SIGKILL']);
+  assert.equal(child.stdout.destroyed, true);
+  assert.equal(child.unref.mock.callCount(), 1);
+});
+
+test('fuzz watchdog preserves the timeout when kill throws', { timeout: 5_000 }, async t => {
+  const child = new EventEmitter();
+  child.stdout = new PassThrough();
+  child.kill = t.mock.fn(() => {
+    throw Object.assign(new Error('synthetic kill refusal'), { code: 'ENOSYS' });
+  });
+  child.unref = t.mock.fn();
+  t.after(() => child.stdout.destroy());
+
+  const budgetMs = 20;
+  await assert.rejects(runProperty('kill-refusal', 1, 1, {
+    startupMs: 2_000,
+    budgetMs,
+    spawnChild() {
+      queueMicrotask(() => child.stdout.write('{"operation":"kill refusal"}\n'));
+      return child;
+    },
+  }), error => {
+    assert.match(error.message, /"operation":"kill refusal"/);
+    assert.equal(error.cause?.message, `Fuzz suite exceeded its ${budgetMs} ms wall-clock budget`);
+    return true;
+  });
+  assert.deepEqual(child.kill.mock.calls.map(call => call.arguments), [['SIGKILL']]);
   assert.equal(child.stdout.destroyed, true);
   assert.equal(child.unref.mock.callCount(), 1);
 });

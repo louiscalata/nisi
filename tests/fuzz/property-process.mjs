@@ -28,12 +28,12 @@ function send(message) {
 const [name, rawSeed, rawIterations] = process.argv.slice(2);
 const iterations = Number(rawIterations);
 try {
-  const exercise = fixtures[name] ?? properties[name](seededRandom(Number(rawSeed)));
-  for (let iteration = 1; iteration <= iterations; iteration++) {
-    exercise((operation, input) => send({
-      iteration, operation, input: Buffer.isBuffer(input) ? { hex: input.toString('hex') } : input,
-    }));
-  }
+  let iteration = 1;
+  const record = (operation, input) => send({
+    iteration, operation, input: Buffer.isBuffer(input) ? { hex: input.toString('hex') } : input,
+  });
+  const exercise = fixtures[name] ?? properties[name](seededRandom(Number(rawSeed)), record);
+  for (; iteration <= iterations; iteration++) exercise(record);
   send({ completed: true });
 } catch (failure) {
   send({ failure: inspect(failure, { customInspect: false, depth: 6 }) });
