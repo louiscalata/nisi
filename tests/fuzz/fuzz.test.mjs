@@ -15,31 +15,35 @@ function setting(name, fallback, minimum, maximum) {
 function runProperty(name, seed, iterations, deadline, budgetMs) {
   return new Promise((resolve, reject) => {
     let current;
-    let timer;
+    let failure;
+    let completed = false;
     const timeout = new Error(`Fuzz suite exceeded its ${budgetMs} ms wall-clock budget`);
-    const fail = cause => {
-      clearTimeout(timer);
+    const errorWithInput = cause => {
       const input = current ? JSON.stringify(current) : 'No input reached yet';
-      reject(new Error(`NISI_FUZZ_SEED=${seed} NISI_FUZZ_ITERATIONS=${iterations}\n${input}`, { cause }));
+      return new Error(`NISI_FUZZ_SEED=${seed} NISI_FUZZ_ITERATIONS=${iterations}\n${input}`, { cause });
     };
     if (performance.now() >= deadline) {
-      fail(timeout);
+      reject(errorWithInput(timeout));
       return;
     }
+    const recordFailure = cause => { failure ??= errorWithInput(cause); };
     const worker = new Worker(new URL(import.meta.url), { workerData: { name, seed, iterations } });
-    timer = setTimeout(() => {
-      fail(timeout);
+    const timer = setTimeout(() => {
+      recordFailure(timeout);
       void worker.terminate();
     }, Math.max(0, deadline - performance.now()));
     worker.on('message', message => {
-      if (Object.hasOwn(message, 'failure')) fail(message.failure);
+      if (Object.hasOwn(message, 'failure')) recordFailure(message.failure);
+      else if (message.completed === true) completed = true;
       else current = message;
     });
-    worker.once('error', fail);
+    worker.once('error', recordFailure);
     worker.once('exit', code => {
       clearTimeout(timer);
-      if (performance.now() >= deadline) fail(timeout);
-      else if (code !== 0) fail(new Error(`Fuzz worker exited with code ${code}`));
+      if (performance.now() >= deadline) recordFailure(timeout);
+      else if (code !== 0) recordFailure(new Error(`Fuzz worker exited with code ${code}`));
+      else if (!completed) recordFailure(new Error('Fuzz worker exited before signaling completion'));
+      if (failure) reject(failure);
       else resolve();
     });
   });
@@ -67,6 +71,7 @@ if (isMainThread) {
         iteration, operation, input: Buffer.isBuffer(input) ? { hex: input.toString('hex') } : input,
       }));
     }
+    parentPort.postMessage({ completed: true });
   } catch (failure) {
     parentPort.postMessage({ failure });
   }
