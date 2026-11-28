@@ -6,7 +6,8 @@ Start with the [project README](../README.md) for what Nisi is and how to run th
 
 | Document | Read it when |
 |---|---|
-| [Install and use](install.md) | You want to run the demo, install the release archive, run the checks or find the import for your code. |
+| [Install and use](install.md) | You want to run the demo, run the checks or find the import for your code. |
+| [Consume Nisi from GitHub](consuming.md) | You want to pin, sync or update Nisi in another project. |
 | [Workflow API](workflow-api.md) | You are writing the task, candidate, callbacks and report storage for your own application. |
 | [Local models and Jev](local-models.md) | You want a local chat model to act as author or reviewer, set `reasoningEffort`, or add the optional Jev advisor (Jev is a hosted model from TypeSafe). It lists what data leaves your machine. |
 | [File access policy](file-policy.md) | You need a written grant that limits which file content may reach the Apple on-device model. |

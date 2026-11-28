@@ -35,20 +35,9 @@ The demo calls no model. It treats the candidate as data and never imports it. `
 }
 ```
 
-## Install the release archive into a project
+## Use Nisi in a project
 
-To use Nisi from your own project, download and check `nisi-0.3.2.tgz` as above, then, in the project folder, install that downloaded file:
-
-```bash
-npm install /path/to/nisi-0.3.2.tgz --ignore-scripts
-```
-
-Then run the demo:
-
-- macOS, Linux: `./node_modules/.bin/nisi demo`
-- Windows PowerShell: `.\node_modules\.bin\nisi.cmd demo`
-
-Nisi is not published to the npm registry; this installs only the file you downloaded. The archive does not install models or start a model server.
+Follow the [consumption guide](consuming.md) to pin a GitHub release and sync it into your project.
 
 ## Run Nisi's own checks
 
@@ -68,6 +57,6 @@ The command line does not run arbitrary repositories. Applications use the workf
 
 ## Call the library
 
-Import `runWorkflow` from `nisi/workflow`. It resolves inside a checkout and after you install the release archive. Start from `examples/workflow.mjs`, then read the [Workflow API](workflow-api.md) for the call shape, the task fields and the callbacks.
+Import `runWorkflow` from `workflow/engine.mjs` in the vendored `package/` directory, or from `nisi/workflow` inside a Nisi source checkout. Start from `examples/workflow.mjs`, then read the [Workflow API](workflow-api.md) for the call shape, the task fields and the callbacks.
 
 For the run journal and its store, see [Run journal and store](run-journal.md).

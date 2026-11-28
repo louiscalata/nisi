@@ -64,5 +64,9 @@ jobs:
         run: python -I benchmarks/harder/check_reproducible.py
       - name: Harder-v2 generator unit tests
         run: python -I benchmarks/harder/v2/test_generators.py
+      - name: Offline vendor sync tests
+        env:
+          PYTHONWARNINGS: error
+        run: python -B scripts/test_vendor_sync.py
       - name: Package footprint chart matches its manifest
         run: python -I benchmarks/value/footprint/render.py --check
