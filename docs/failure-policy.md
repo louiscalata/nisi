@@ -17,7 +17,7 @@ change the final `outcome`.
 | `FAILED` | A check, test or review returned a valid `FAIL` in review mode or with a zero repair budget, or the repair callback returned a valid `FAIL`. |
 | `BLOCKED` | Setup was refused, authorization did not pass, a required stage was unavailable or did not run, or the candidate or evidence failed validation. An adapter exception also blocks the run. |
 | `CANCELLED` | The active invocation observed cancellation. |
-| `TIMED_OUT` | The run deadline or the separate deadline for required terminal report storage expired. |
+| `TIMED_OUT` | The run deadline expired. |
 | `REPAIR_LIMIT` | A check, test or review still failed after the workflow used its positive repair budget. |
 | `NO_PROGRESS` | Repair reported `NO_CHANGE` or returned a candidate fingerprint already seen in this run. |
 
@@ -41,8 +41,11 @@ See [workflow/contracts.mjs](../workflow/contracts.mjs),
   makes the final outcome `BLOCKED`. For an optional store, ordinary failures leave
   the workflow outcome in place and record the storage code. Cancellation or
   deadline expiry during a storage attempt can set the final outcome to
-  `CANCELLED` or `TIMED_OUT`. The host must check the acknowledgement when it
-  depends on storage.
+  `CANCELLED` or `TIMED_OUT`. If the separate deadline for required terminal
+  report storage expires, `outcome` becomes `TIMED_OUT`, `reportStoreCode` is
+  `DEADLINE_EXCEEDED`, and `workflowOutcome` retains the original result
+  (`CANCELLED` or `TIMED_OUT`). The host must check the acknowledgement when
+  it depends on storage.
   See [workflow/engine.mjs](../workflow/engine.mjs) and
   [Run report and storage](workflow-api.md#run-report-and-storage).
 - **File access consent.** The grant is held in memory. Malformed declarations,
@@ -92,9 +95,12 @@ and [workflow/engine.mjs](../workflow/engine.mjs).
 The journal factory throws `CONFIG` for malformed configuration. Journal
 methods throw `ENTRY` for malformed entries or `TIME` for invalid time.
 `reopen` throws `EXPECTATIONS` for malformed expectations. `describeJournal` throws
-`INVALID_JOURNAL` for malformed input or `JOURNAL_NOT_COMPLETE` when recovery
-cannot verify a complete journal. The anchored read and write APIs expose
-refusal statuses, so a host that requires verified history must surface a
-failed verification and stop dependent work.
+`INVALID_JOURNAL` if the argument fails its initial check for a well-formed
+string ending in a line feed. For a string that passes that check,
+`describeJournal` throws `JOURNAL_NOT_COMPLETE` if `reopen` returns any status
+other than `COMPLETE`, including `INVALID` for `"not a journal\n"`.
+The anchored read and write APIs expose refusal statuses, so a host that
+requires verified history must surface a failed verification and stop dependent
+work.
 See [history/run-journal-v1.mjs](../history/run-journal-v1.mjs) and
 [history/run-journal-anchor-v1.mjs](../history/run-journal-anchor-v1.mjs).
