@@ -5,6 +5,7 @@ import io
 import json
 import os
 import runpy
+import stat
 import subprocess
 import sys
 import tarfile
@@ -99,6 +100,13 @@ class VendorSyncTests(unittest.TestCase):
         (self.dest / "package/extra").mkdir()
         self.cli("check", error="Package entries differ")
 
+    @unittest.skipUnless(os.name == "posix", "POSIX execute bits")
+    def test_check_rejects_cli_missing_owner_execute_bit(self):
+        self.sync(self.archive)
+        cli = self.dest / "package/bin/nisi.mjs"
+        cli.chmod(stat.S_IMODE(cli.stat().st_mode) & ~stat.S_IXUSR)
+        self.cli("check", error="Expected an owner-executable CLI")
+
     def test_sync_bumps_to_the_new_tag(self):
         self.sync(self.archive)
         archive, pin = release(self.root, "0.4.0")
@@ -182,13 +190,32 @@ class VendorSyncTests(unittest.TestCase):
                 raise FileExistsError("publication failed")
             return rename(path, target)
 
-        with (
-            patch.object(Path, "rename", fail_publication),
-            self.assertRaisesRegex(FileExistsError, "publication failed"),
-        ):
-            script["sync"]("v0.4.0", self.dest, archive)
+        with patch.object(Path, "rename", fail_publication):
+            with self.assertRaisesRegex(FileExistsError, "publication failed"):
+                script["sync"]("v0.4.0", self.dest, archive)
         self.assertEqual(script["check"](work / "previous"), old_manifest)
         self.assertEqual(concurrent_file.read_bytes(), b"concurrent destination")
+
+    def test_sync_preserves_extra_entry_added_during_staging(self):
+        self.sync(self.archive)
+        archive, _ = release(self.root, "0.4.0")
+        script = runpy.run_path(str(SCRIPT))
+        old_manifest = script["check"](self.dest)
+        rename = Path.rename
+        extra = self.dest / "extra"
+
+        def add_file_before_backup(path, target):
+            if path == self.dest:
+                extra.write_bytes(b"added during staging")
+            return rename(path, target)
+
+        with patch.object(Path, "rename", add_file_before_backup):
+            with self.assertRaisesRegex(ValueError, "Expected a dedicated vendor destination"):
+                script["sync"]("v0.4.0", self.dest, archive)
+        self.assertEqual(extra.read_bytes(), b"added during staging")
+        extra.unlink()
+        self.assertEqual(script["check"](self.dest), old_manifest)
+        self.assertFalse(self.dest.with_suffix(".sync").exists())
 
     def test_existing_sync_workspace_is_preserved_for_recovery(self):
         self.sync(self.archive)
