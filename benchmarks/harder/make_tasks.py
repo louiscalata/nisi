@@ -276,7 +276,8 @@ data = {
     "tasks": [{"id": i, "prompt": p, "expectedAnswer": a} for i, p, a in tasks],
 }
 b = json.dumps(data, indent=1, ensure_ascii=False).encode()
-open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tasks-v1.json"), "wb").write(b)
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tasks-v1.json"), "wb") as stream:
+    stream.write(b)
 print(hashlib.sha256(b).hexdigest(), len(tasks))
 for t in data["tasks"]:
     print(t["id"], json.dumps(t["expectedAnswer"], ensure_ascii=False)[:90])
