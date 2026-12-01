@@ -471,3 +471,15 @@ test('zero advisory cap, UTF-8 BOM and frozen item mappings follow the native co
   assert.match(reading.executionSha256, /^[a-f0-9]{64}$/);
   assert.equal(Object.isFrozen(reading.evidence.limitationCodes), true);
 });
+
+test('thrown consent-adapter details never enter refusal results', async () => {
+  const root = tempRoot(), marker = path.join(root, 'spawned.marker');
+  const stub = stubProbe('', { marker });
+  const grant = { admitContent() { throw new Error('CONSENT_UNEXPECTED_DETAIL'); } };
+  const made = build(stub, grant, { task: { filePath: '/unused', kind: 'text' } });
+
+  assert.equal((await made.execute(packet, { taskId: 'task' })).ok, false);
+  assert.deepEqual(made.refusals(), [{ taskId: 'task', cause: 'EVIDENCE_REFUSED' }]);
+  assert.equal(JSON.stringify(made.refusals()).includes('UNEXPECTED_DETAIL'), false);
+  assert.equal(fs.existsSync(marker), false);
+});
