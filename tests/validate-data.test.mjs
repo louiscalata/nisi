@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRunJournal } from '../history/run-journal-v1.mjs';
-import { parseValidateArgs, validateData } from '../history/validate-data.mjs';
+import { MAX_FILES, parseValidateArgs, validateData } from '../history/validate-data.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(root, 'bin/nisi.mjs');
@@ -58,6 +58,32 @@ test('the shipped fixture passes and the summary omits payloads', () => {
   assert.equal(summary.files.find(file => file.kind === 'journal').entries, 1);
   assert.equal(summary.files.find(file => file.kind === 'journal').verified, true);
   assert.equal(summary.files.find(file => file.kind === 'workflow-report').outcome, 'COMPLETED');
+});
+
+test('invalid read and file-count limits are rejected before validation', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nisi-validate-limits-'));
+  try {
+    const file = writeJournal(dir);
+    const badBytes = validateData({ journal: file, maxBytes: Number.NaN });
+    assert.equal(badBytes.reason, 'INVALID_INPUT');
+    assert.equal(badBytes.files.length, 0);
+    assert.equal(validateData({ journal: file, maxBytes: Infinity }).status, 'PASS');
+    assert.equal(validateData({ journal: file, maxBytes: -1 }).reason, 'INVALID_INPUT');
+
+    const names = Array.from({ length: MAX_FILES + 1 }, (_, index) => `record-${index}.json`);
+    const fakeFs = {
+      ...fs,
+      readdirSync: () => names,
+      lstatSync: target => {
+        if (target === dir) return fs.lstatSync(target);
+        throw Object.assign(new Error('missing'), { code: 'ENOENT' });
+      },
+    };
+    const badFiles = validateData({ dataDir: dir, fs: fakeFs, maxFiles: Number.NaN });
+    assert.equal(badFiles.reason, 'INVALID_INPUT');
+    assert.equal(badFiles.files.length, 0);
+    assert.equal(validateData({ dataDir: dir, fs: fakeFs, maxFiles: Infinity }).files.length, MAX_FILES + 1);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('the validator counts complete entries and ignores escaped payload newlines', () => {

@@ -11,6 +11,7 @@ import { ADAPTER_STATUSES, REPAIR_STATUSES, RUN_OUTCOMES } from '../workflow/con
 
 export const MAX_FILE_BYTES = 64 * 1024 * 1024;
 export const MAX_FILES = 500;
+const validLimit = value => typeof value === 'number' && value >= 0;
 const STAGE_STATUSES = Object.freeze({
   intake: ['PASS'], authorizeContext: ADAPTER_STATUSES,
   draft: ['PASS', 'UNAVAILABLE'], staticChecks: ADAPTER_STATUSES,
@@ -235,6 +236,8 @@ function validateDirectory(dataDir, fileSystem, limits) {
 export function validateData({ journal, dataDir, fs: fileSystem = fs, maxBytes = MAX_FILE_BYTES, maxFiles = MAX_FILES } = {}) {
   const limits = { maxBytes, maxFiles };
   if ((journal === undefined) === (dataDir === undefined)) return blank(null, 'INVALID_INPUT');
-  if (typeof maxBytes !== 'number' || typeof maxFiles !== 'number') return blank(journal === undefined ? 'data-dir' : 'journal', 'INVALID_INPUT');
+  if (!validLimit(maxBytes) || !validLimit(maxFiles)) {
+    return blank(journal === undefined ? 'data-dir' : 'journal', 'INVALID_INPUT');
+  }
   return journal !== undefined ? validateJournalTarget(journal, fileSystem, limits) : validateDirectory(dataDir, fileSystem, limits);
 }
