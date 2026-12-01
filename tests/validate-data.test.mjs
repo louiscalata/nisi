@@ -69,6 +69,7 @@ test('invalid read and file-count limits are rejected before validation', () => 
     assert.equal(badBytes.files.length, 0);
     assert.equal(validateData({ journal: file, maxBytes: Infinity }).status, 'PASS');
     assert.equal(validateData({ journal: file, maxBytes: -1 }).reason, 'INVALID_INPUT');
+    assert.equal(validateData({ journal: file, maxBytes: -Infinity }).reason, 'INVALID_INPUT');
 
     const names = Array.from({ length: MAX_FILES + 1 }, (_, index) => `record-${index}.json`);
     const fakeFs = {
@@ -83,6 +84,7 @@ test('invalid read and file-count limits are rejected before validation', () => 
     assert.equal(badFiles.reason, 'INVALID_INPUT');
     assert.equal(badFiles.files.length, 0);
     assert.equal(validateData({ dataDir: dir, fs: fakeFs, maxFiles: Infinity }).files.length, MAX_FILES + 1);
+    assert.equal(validateData({ dataDir: dir, fs: fakeFs, maxFiles: -Infinity }).reason, 'INVALID_INPUT');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
