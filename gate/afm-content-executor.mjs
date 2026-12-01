@@ -231,7 +231,8 @@ export function createAFMContentExecutor(options) {
           `${evidence.contentSha256}\0${evidence.advisorySha256}`, 'utf8'));
         return Object.freeze({ ok: true, code: 'AFM_PACKET_ANSWERED', payloadSha256 });
       } catch (error) {
-        const cause = error instanceof Error && typeof error.message === 'string' ? error.message : 'EVIDENCE_REFUSED';
+        const cause = error instanceof Error && typeof error.message === 'string' && KNOWN_CAUSES.has(error.message)
+          ? error.message : 'EVIDENCE_REFUSED';
         return refuse(cause, taskId);   // refuse() maps anything undeclared to EVIDENCE_REFUSED
       }
     };
