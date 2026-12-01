@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// A tiny Windows path model; this is not native Windows filesystem execution.
+// An in-memory filesystem model for POSIX and Windows path rules.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { win32 } from 'node:path';
@@ -30,22 +30,23 @@ export async function loadAnchorWithPaths(flavor, anchorSource, historyUrl = new
 export const loadWindowsAnchor = (source, historyUrl) => loadAnchorWithPaths('win32', source, historyUrl);
 
 const failure = code => Object.assign(new Error('synthetic filesystem refusal'), { code });
-const keyOf = path => win32.normalize(path).toLowerCase();
-
-export function windowsFixture({ realpath = 'absent', readlink = 'present', stat = 'present' } = {}) {
+export function memoryAnchorFixture(paths, { realpath = 'absent', readlink = 'present', stat = 'present' } = {}) {
   const nodes = new Map();
   const handles = new Map();
   const calls = [];
   const writes = [];
   let nextFd = 10;
   let nextIno = 2n ** 60n;
-  const root = 'C:\\fixture';
-  const journalDir = root + '\\journal';
-  const anchorDir = root + '\\anchor';
-  const journalPath = journalDir + '\\journal.jsonl';
+  const windows = paths.sep === '\\';
+  const base = windows ? 'C:\\' : '/';
+  const root = paths.join(base, 'fixture');
+  const journalDir = paths.join(root, 'journal');
+  const anchorDir = paths.join(root, 'anchor');
+  const journalPath = paths.join(journalDir, 'journal.jsonl');
+  const keyOf = path => windows ? paths.normalize(path).toLowerCase() : paths.normalize(path);
   const record = (name, path, extra = {}) => calls.push({ name, path, ...extra });
   const add = (path, node) => {
-    const normalized = win32.normalize(path);
+    const normalized = paths.normalize(path);
     const value = { path: normalized, dev: 7n, ino: ++nextIno, ...node };
     nodes.set(keyOf(normalized), value);
     return value;
@@ -53,23 +54,23 @@ export function windowsFixture({ realpath = 'absent', readlink = 'present', stat
   const directory = (path, identity = {}) => add(path, { kind: 'directory', ...identity });
   const link = (path, target) => add(path, { kind: 'link', target });
   const file = (path, bytes) => add(path, { kind: 'file', bytes: Buffer.from(bytes) });
-  directory('C:\\');
+  directory(base);
   directory(root);
   directory(journalDir);
   directory(anchorDir);
 
   // This oracle deliberately differs from the production component walker:
   // normalize the complete syscall argument FIRST, then replace the first link
-  // prefix by its target and recurse. Thus alias\\. and alias\\.. demonstrate
-  // Windows normalization even though the host running this model is POSIX.
+  // prefix by its target and recurse. The supplied path module determines how
+  // dot and parent components are normalized.
   const lookup = (input, followFinal = true, seen = new Set()) => {
-    const normalized = win32.normalize(input);
-    if (!win32.isAbsolute(normalized)) throw failure('EINVAL');
-    const rootPart = win32.parse(normalized).root;
-    const parts = normalized.slice(rootPart.length).split('\\').filter(Boolean);
+    const normalized = paths.normalize(input);
+    if (!paths.isAbsolute(normalized)) throw failure('EINVAL');
+    const rootPart = paths.parse(normalized).root;
+    const parts = normalized.slice(rootPart.length).split(paths.sep).filter(Boolean);
     let prefix = rootPart;
     for (let index = 0; index < parts.length; index++) {
-      prefix = win32.join(prefix, parts[index]);
+      prefix = paths.join(prefix, parts[index]);
       const node = nodes.get(keyOf(prefix));
       if (!node) throw failure('ENOENT');
       const final = index === parts.length - 1;
@@ -77,9 +78,9 @@ export function windowsFixture({ realpath = 'absent', readlink = 'present', stat
         const identity = keyOf(node.path);
         if (seen.has(identity) || seen.size >= 64) throw failure('ELOOP');
         const nextSeen = new Set(seen).add(identity);
-        const target = win32.resolve(win32.dirname(node.path), node.target);
-        const rest = parts.slice(index + 1).join('\\');
-        return lookup(rest ? win32.join(target, rest) : target, followFinal, nextSeen);
+        const target = paths.resolve(paths.dirname(node.path), node.target);
+        const rest = parts.slice(index + 1).join(paths.sep);
+        return lookup(rest ? paths.join(target, rest) : target, followFinal, nextSeen);
       }
       if (!final && node.kind !== 'directory') throw failure('ENOTDIR');
     }
@@ -101,9 +102,9 @@ export function windowsFixture({ realpath = 'absent', readlink = 'present', stat
     return handle;
   };
   const createPath = path => {
-    const parent = lookup(win32.dirname(path));
+    const parent = lookup(paths.dirname(path));
     if (parent.kind !== 'directory') throw failure('ENOTDIR');
-    return win32.join(parent.path, win32.basename(path));
+    return paths.join(parent.path, paths.basename(path));
   };
   const fs = {
     constants: { O_RDONLY: 0, O_NONBLOCK: 0 },
@@ -201,3 +202,5 @@ export function windowsFixture({ realpath = 'absent', readlink = 'present', stat
     openDescriptors: () => handles.size,
   };
 }
+
+export const windowsFixture = options => memoryAnchorFixture(win32, options);

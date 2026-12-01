@@ -42,9 +42,8 @@ a security certification or permission to release software.
 ## What it does not claim
 
 This has not been independently audited. It is not certified, and nothing in it
-should be read as a verification, acceptance or correctness authority — the code
-is deliberate about saying so in its own output, and this file will not say
-otherwise.
+should be read as a verification, acceptance or correctness authority. The code
+states this in its output, and this file makes no such claim.
 
 Two limits are worth stating plainly because they are easy to misread:
 

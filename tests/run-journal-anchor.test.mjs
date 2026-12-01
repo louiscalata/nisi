@@ -3,11 +3,11 @@
 // The 20 tests of section 9 of docs/design/journal-anchor.md. Temp directories only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import * as realFs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, relative, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build, canonical, config, entry, hash, rebuild } from './helpers/anchor-journal.mjs';
 import { loadAnchorWithPaths, loadWindowsAnchor, windowsFixture } from './helpers/anchor-win32-fs.mjs';
 import { createRunJournal, reopen } from '../history/run-journal-v1.mjs';
 import { readSerializedJournal, writeSerializedJournal } from '../history/run-journal-store-v1.mjs';
@@ -17,43 +17,6 @@ import {
 } from '../history/run-journal-anchor-v1.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const hash = value => createHash('sha256').update(value).digest('hex');
-const canonical = value => Array.isArray(value) ? '[' + value.map(canonical).join(',') + ']'
-  : value && typeof value === 'object' ? '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}'
-    : JSON.stringify(value);
-
-const config = patch => ({ projectId: 'project-a', maxEntries: 8, heartbeatTtlMs: 10, redactPaths: [], ...patch });
-const entry = (id, patch) => ({
-  id, projectId: 'project-a', runId: 'run-a', attempt: 0, candidateId: 'candidate-a', stage: 'test', receiptId: 'receipt-a',
-  createdAt: 100, ttlMs: 1000, state: 'SUCCEEDED', heartbeatAt: null, retryOf: null, revokes: null,
-  payload: { note: 'safe-note' }, ...patch,
-});
-
-// Serialized journal with the given ids, all appended at one clock value.
-function build(ids, { cfg, now = 100, patch } = {}) {
-  const journal = createRunJournal(config(cfg));
-  for (const id of ids) assert.equal(journal.append(entry(id, patch), now).status, 'APPENDED');
-  return journal.serialize(now);
-}
-
-// Rewrites rows and rebuilds every hash, the way an attacker with the format can.
-function rebuild(serialized, edit, { keepFingerprints = false } = {}) {
-  const lines = serialized.trimEnd().split('\n').map(line => JSON.parse(line));
-  const header = lines[0];
-  const rows = lines.slice(1, -1).map(line => line.record);
-  edit(rows, header);
-  let previous = hash('nisi-run-journal/header/v1\n' + canonical(header));
-  const out = [canonical(header)];
-  rows.forEach((record, index) => {
-    if (!keepFingerprints) record.fingerprint = hash('nisi-run-journal/input/v1\n' + canonical(record.entry));
-    const body = { seq: index + 1, previousHash: previous, record };
-    previous = hash('nisi-run-journal/record/v1\n' + canonical(body));
-    out.push(canonical({ type: 'entry', ...body, hash: previous }));
-  });
-  out.push(canonical({ type: 'footer', count: rows.length, lastHash: previous }));
-  return out.join('\n') + '\n';
-}
-
 const NAMES = ['lstatSync', 'openSync', 'fstatSync', 'readSync', 'writeSync', 'fsyncSync', 'closeSync', 'readFileSync', 'renameSync', 'unlinkSync', 'realpathSync', 'readlinkSync'];
 function makeFs(hooks = {}) {
   const fs = { constants: realFs.constants };

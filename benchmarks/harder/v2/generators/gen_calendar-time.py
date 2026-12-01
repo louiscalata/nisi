@@ -100,6 +100,7 @@ def t_iso_weeks():
             w1 = jan4 - TD(days=jan4.weekday())
             if d >= w1:
                 return y, (d - w1).days // 7 + 1, d.weekday() + 1
+        return None
 
     items = [
         ("d", D(2020, 12, 31)),
