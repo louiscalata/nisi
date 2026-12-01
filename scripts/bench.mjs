@@ -94,14 +94,14 @@ const report = {
 
 const pad = (s, n) => String(s).padEnd(n);
 const rpad = (s, n) => String(s).padStart(n);
-console.log(`\nnisi canonical JSON v1 — ${report.node} on ${report.platform}\n`);
+console.log(`\nnisi canonical JSON v1: ${report.node} on ${report.platform}\n`);
 console.log(`  ${pad('case', 30)}${rpad('bytes', 10)}${rpad('median µs', 12)}   ${'result'}`);
 console.log(`  ${'-'.repeat(74)}`);
 for (const r of admit) {
   console.log(`  ${pad(r.label, 30)}${rpad(r.bytes.toLocaleString(), 10)}${rpad(r.medianMicroseconds, 12)}   ${r.mibPerSecond} MiB/s`);
 }
 for (const r of refusals) {
-  console.log(`  ${pad(r.label, 30)}${rpad('—', 10)}${rpad(r.medianMicroseconds, 12)}   ${r.code ?? '—'}`);
+  console.log(`  ${pad(r.label, 30)}${rpad('n/a', 10)}${rpad(r.medianMicroseconds, 12)}   ${r.code ?? 'n/a'}`);
 }
 console.log('');
 if (process.env.NISI_BENCH_JSON) console.log(JSON.stringify(report, null, 2));
