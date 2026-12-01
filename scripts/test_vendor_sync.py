@@ -167,6 +167,7 @@ class VendorSyncTests(unittest.TestCase):
             (FILES, "Manifest must include package.json"),
             ({**FILES, "package.json": b'{"name":"other","version":"0.4.0"}'}, "name or version does not match"),
             ({**FILES, "package.json": b'{"name":"nisi","version":"0.3.2"}'}, "name or version does not match"),
+            ({**FILES, "package.json": b'{"name":"nisi","name":"nisi","version":"0.4.0"}'}, "Duplicate JSON key"),
         )
         for files, error in cases:
             with self.subTest(files=files):
