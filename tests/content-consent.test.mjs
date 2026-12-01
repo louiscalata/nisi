@@ -68,6 +68,9 @@ test('a grant must be presented as canonical bytes', () => {
   const reordered = Buffer.from(JSON.stringify(Object.fromEntries(Object.entries(value).reverse())), 'utf8');
   assert.equal(createContentConsent(reordered, { clock: () => 0 }).code, 'CONSENT_NONCANONICAL');
   assert.equal(createContentConsent(Buffer.from('not json', 'utf8'), { clock: () => 0 }).code, 'CONSENT_NONCANONICAL');
+  for (const value of [null, 7, 'declaration', []]) {
+    assert.equal(createContentConsent(bytesOf(value), { clock: () => 0 }).code, 'CONSENT_DECLARATION_REFUSED');
+  }
 });
 
 test('a grant is refused unless every declared boundary is the boundary', () => {
@@ -85,7 +88,10 @@ test('a grant is refused unless every declared boundary is the boundary', () => 
     { allowedKinds: [] },
     { allowedKinds: ['json', 'json'] },
     { allowedKinds: ['executable'] },
+    // One valid kind must not mask a different unsupported kind.
+    { allowedKinds: ['json', 'executable'] },
     { scopeRoot: 'relative/path' },
+    { scopeRoot: `/${'a'.repeat(1024)}` },
     { generation: 0 },
     { grantId: 'Not An ID' },
     { schemaVersion: 2 },
@@ -96,6 +102,10 @@ test('a grant is refused unless every declared boundary is the boundary', () => 
     assert.equal(made.ok, false, JSON.stringify(override));
     assert.equal(made.code, 'CONSENT_DECLARATION_REFUSED', JSON.stringify(override));
   }
+  const atPathLimit = make(`/${'a'.repeat(1023)}`);
+  assert.equal(atPathLimit.ok, true, 'a scope root of exactly 1024 characters is accepted');
+  assert.equal(make(`/${'a'.repeat(1024)}`).code, 'CONSENT_DECLARATION_REFUSED',
+    'a scope root longer than 1024 characters is refused');
   // a missing key and an unexpected key are both refusals
   const short = { ...declaration(root) }; delete short.lifetimeMs;
   assert.equal(createContentConsent(bytesOf(short), { clock: () => 0 }).code, 'CONSENT_DECLARATION_REFUSED');
@@ -195,6 +205,13 @@ test('each item is checked on its own terms', () => {
   for (const [item, code] of cases) {
     assert.equal(grant.admitContent(item).code, code, JSON.stringify(item));
   }
+
+  const exactLimit = grantOf(root, { maxContentBytes: 4 });
+  const fourBytes = write(root, 'four.json', 'four');
+  const admitted = exactLimit.admitContent({ filePath: fourBytes, kind: 'text' });
+  assert.equal(admitted.ok, true, admitted.code);
+  assert.equal(admitted.contentBytes, 4);
+
   // a directory inside the scope is refused as a non-file, not read
   const inner = path.join(root, 'inner');
   fs.mkdirSync(inner);
