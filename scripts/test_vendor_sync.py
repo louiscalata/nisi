@@ -56,6 +56,28 @@ def release(directory, version, entries=None, *, files=None, **overrides):
 
 
 class VendorSyncTests(unittest.TestCase):
+    def test_rejects_compressed_archive_that_expands_past_limit(self):
+        script = runpy.run_path(str(SCRIPT))
+        with tempfile.TemporaryDirectory() as directory:
+            archive_path = Path(directory) / "expanded.tgz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                member_size = script["MAX_EXTRACTED_BYTES"] // 2 + 1
+                for name in ("first.bin", "second.bin"):
+                    info = tarfile.TarInfo(f"package/{name}")
+                    info.size = member_size
+                    archive.addfile(info, io.BytesIO(b"x" * member_size))
+            archive_data = archive_path.read_bytes()
+            stage = Path(directory) / "stage"
+            stage.mkdir()
+            manifest = {
+                "archive_bytes": len(archive_data),
+                "archive_sha256": script["digest"](archive_data),
+                "files": {"first.bin": "0" * 64, "second.bin": "1" * 64},
+            }
+            self.assertLess(len(archive_data), 1024 * 1024)
+            with self.assertRaisesRegex(ValueError, "Extracted package exceeds"):
+                script["unpack"](archive_data, stage, manifest)
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
