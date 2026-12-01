@@ -2,7 +2,7 @@
 
 Reference for the run journal and journal store APIs. Back to the [documentation index](README.md).
 
-The **run journal** (`history/run-journal-v1.mjs`, import `nisi/history/run-journal`) is an append-only, hash-chained record of what a run observed. A host can write it, reopen it after a restart and check it before relying on its rows. The **journal store** (`history/run-journal-store-v1.mjs`, import `nisi/history/run-journal-store`) moves a serialized journal to and from disk through a caller-supplied `fs`. The **journal anchor** (`history/run-journal-anchor-v1.mjs`, import `nisi/history/run-journal-anchor`) is an optional host-held record that detects rollback and rewrite (see [Anchor](#anchor)).
+The **run journal** (`history/run-journal-v1.mjs`) is an append-only, hash-chained record of what a run observed. A host can write it, reopen it after a restart and check it before relying on its rows. The **journal store** (`history/run-journal-store-v1.mjs`) moves a serialized journal to and from disk through a caller-supplied `fs`. The **journal anchor** (`history/run-journal-anchor-v1.mjs`) is an optional host-held record that detects rollback and rewrite (see [Anchor](#anchor)).
 
 To check a file that is already on disk, without printing its payload:
 
@@ -16,10 +16,12 @@ The workflow does not write journal entries for you. Your host does; see [Archit
 
 ## Example
 
+These imports assume the [vendored layout](consuming.md) and a module at the consumer's repository root. Adjust the paths relative to your importing module.
+
 ```js
 import fs from 'node:fs';
-import { createRunJournal, reopen } from 'nisi/history/run-journal';
-import { readSerializedJournal, writeSerializedJournal } from 'nisi/history/run-journal-store';
+import { createRunJournal, reopen } from './vendor/nisi/package/history/run-journal-v1.mjs';
+import { readSerializedJournal, writeSerializedJournal } from './vendor/nisi/package/history/run-journal-store-v1.mjs';
 
 const journal = createRunJournal({
   projectId: 'demo', maxEntries: 100, heartbeatTtlMs: 30_000,
@@ -91,11 +93,11 @@ const { journal: again, report } = reopen(read.serialized);   // report.status i
 
 ## Anchor
 
-The **journal anchor** (`history/run-journal-anchor-v1.mjs`, import `nisi/history/run-journal-anchor`) is the answer to review item R1. The reasoning is in the [journal anchor design](design/journal-anchor.md). The host keeps one small file, the anchor, outside the journal's directory. The anchor holds the SHA-256 of the exact journal bytes the host last wrote, the entry count, a chain over each entry without its payload (the stem chain) and a generation counter. A journal that no longer matches the anchor is reported with a reason. The anchor addition preserves the journal format and the behavior of `reopen` and `nisi validate`; it uses the store with the bounded-read and conversion behavior described above. A journal written through the anchor is byte-identical to one written by `writeSerializedJournal`.
+The **journal anchor** (`history/run-journal-anchor-v1.mjs`) is the answer to review item R1. The reasoning is in the [journal anchor design](design/journal-anchor.md). The host keeps one small file, the anchor, outside the journal's directory. The anchor holds the SHA-256 of the exact journal bytes the host last wrote, the entry count, a chain over each entry without its payload (the stem chain) and a generation counter. A journal that no longer matches the anchor is reported with a reason. The anchor addition preserves the journal format and the behavior of `reopen` and `nisi validate`; it uses the store with the bounded-read and conversion behavior described above. A journal written through the anchor is byte-identical to one written by `writeSerializedJournal`.
 
 ```js
 import fs from 'node:fs';
-import { adoptJournal, writeAnchoredJournal, verifyAnchoredJournal } from 'nisi/history/run-journal-anchor';
+import { adoptJournal, writeAnchoredJournal, verifyAnchoredJournal } from './vendor/nisi/package/history/run-journal-anchor-v1.mjs';
 
 const where = { journalPath: '/data/journal.jsonl', anchorDir: '/secure/anchors', key: 'project-demo', fs };
 writeAnchoredJournal({ ...where, serialized: journal.serialize(now) }); // { status: 'WRITTEN', generation: 2, ... }

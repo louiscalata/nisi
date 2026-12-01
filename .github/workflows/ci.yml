@@ -48,7 +48,7 @@ jobs:
         run: node docs/editor/check-editor.mjs ./index-typing-revision.html
 
   python:
-    # The Python scripts are benchmark generators and chart renderers; none ships in the npm package.
+    # Python tooling stays in the source checkout.
     # Ruff is pinned so a Ruff release cannot change the result. Bump it in its own pull request.
     runs-on: ubuntu-latest
     steps:
@@ -67,5 +67,9 @@ jobs:
         run: python -I benchmarks/harder/check_reproducible.py
       - name: Harder-v2 generator unit tests
         run: python -I benchmarks/harder/v2/test_generators.py
+      - name: Offline vendor sync tests
+        env:
+          PYTHONWARNINGS: error
+        run: python -B scripts/test_vendor_sync.py
       - name: Package footprint chart matches its manifest
         run: python -I benchmarks/value/footprint/render.py --check
