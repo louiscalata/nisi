@@ -43,6 +43,8 @@ npm run example:local-model -- http://127.0.0.1:1234/v1/chat/completions AUTHOR_
 
 The same fixed example runs as `nisi local-model ENDPOINT AUTHOR_MODEL REVIEWER_MODEL` (in a source checkout, `node bin/nisi.mjs local-model ...`).
 
+Optional `--timeout-ms N` (1..86,400,000 ms; default 180,000) and `--reasoning-effort LEVEL` (`none|minimal|low|medium|high`) flags configure local requests.
+
 - It needs exactly three arguments and two different model names.
 - It checks four fixed assertions and sends the candidate and results to the reviewer.
 - It evaluates JSON as data and changes no repository.

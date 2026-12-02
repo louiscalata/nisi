@@ -212,6 +212,85 @@ test('local-model wrapper prints only a fixed report summary for injected succes
   assert.doesNotMatch(thrownErr.content, /private-prompt-marker|127\.0\.0\.1/);
 });
 
+test('local-model accepts optional timeout and reasoning flags without changing default config', async () => {
+  const endpoint = 'http://127.0.0.1:1234/chat';
+  const configs = [];
+  const localModel = {
+    parseLocalModelCLI(args) {
+      assert.deepEqual(args, [endpoint, 'author', 'reviewer']);
+      return { endpoint, authorModel: 'author', reviewerModel: 'reviewer' };
+    },
+    async runLocalModelExample(config) {
+      configs.push(config);
+      return { report: { outcome: 'COMPLETED' }, authorReceipts: [], reviewerReceipts: [] };
+    },
+  };
+  for (const args of [
+    ['local-model', endpoint, 'author', 'reviewer', '--timeout-ms', '86400000', '--reasoning-effort', 'high'],
+    ['local-model', endpoint, 'author', 'reviewer'],
+  ]) {
+    const out = captureWritable(); const err = captureWritable();
+    assert.equal(await runCli(args, { stdout: out.stream, stderr: err.stream, localModel }), 0);
+    assert.equal(err.content, '');
+  }
+  assert.deepEqual(configs[0], { endpoint, authorModel: 'author', reviewerModel: 'reviewer', timeoutMs: 86_400_000, reasoningEffort: 'high' });
+  assert.deepEqual(configs[1], { endpoint, authorModel: 'author', reviewerModel: 'reviewer' });
+});
+
+test('invalid local-model flags return generic usage without echoing inputs', async () => {
+  const sentinel = 'private-flag-sentinel';
+  const endpoint = `http://${sentinel}.invalid/chat`;
+  const invalid = [
+    ['--timeout-ms', '0'], ['--timeout-ms', '-1'], ['--timeout-ms', '1.5'],
+    ['--timeout-ms', '86400001'], ['--timeout-ms', 'abc'], ['--timeout-ms', '1e3'],
+    ['--timeout-ms', '1', '--timeout-ms', '2'], ['--unknown', sentinel],
+    ['--timeout-ms'], ['--reasoning-effort', 'extreme'],
+  ];
+  for (const flags of invalid) {
+    const args = ['local-model', endpoint, sentinel, 'reviewer', ...flags];
+    const out = captureWritable(); const err = captureWritable();
+    const localModel = {
+      parseLocalModelCLI: ([e, a, r]) => ({ endpoint: e, authorModel: a, reviewerModel: r }),
+      runLocalModelExample: async () => { throw new Error('must not run'); },
+    };
+    assert.equal(await runCli(args, { stdout: out.stream, stderr: err.stream, localModel }), 2, flags.join(' '));
+    assert.equal(out.content, '');
+    assert.match(err.content, /Invalid command or arguments/);
+    assert.doesNotMatch(`${out.content}\n${err.content}`, new RegExp(sentinel));
+  }
+  const beforePositionals = captureWritable(); const beforeError = captureWritable();
+  assert.equal(await runCli(['local-model', '--timeout-ms', '10', endpoint, sentinel, 'reviewer'], {
+    stdout: beforePositionals.stream, stderr: beforeError.stream, localModel: {},
+  }), 2);
+  assert.match(beforeError.content, /Invalid command or arguments/);
+  assert.doesNotMatch(`${beforePositionals.content}\n${beforeError.content}`, new RegExp(sentinel));
+});
+
+test('local-model example includes reasoning_effort only when configured', async () => {
+  const { runLocalModelExample } = await import('../examples/local-model-workflow.mjs');
+  const bodies = [];
+  const fetch = async (_url, request) => {
+    bodies.push(JSON.parse(request.body));
+    const requestBody = bodies.at(-1);
+    const model = requestBody.model;
+    const reviewer = model === 'reviewer';
+    return new Response(JSON.stringify({ model, choices: [{ finish_reason: 'stop', message: {
+      content: JSON.stringify(reviewer ? { findings: [], summary: 'All criteria pass.' } : {
+        candidate: { files: [{ path: 'retry-config.json', content: JSON.stringify({ maxRetries: 3, retryDelayMs: 250, backoff: 'exponential' }) }] },
+        note: 'Configuration is valid.',
+      }),
+    } }] }));
+  };
+  const config = { endpoint: 'http://127.0.0.1:1/chat', authorModel: 'author', reviewerModel: 'reviewer', fetch };
+  await runLocalModelExample({ ...config, reasoningEffort: 'minimal' });
+  await runLocalModelExample(config);
+  assert.equal(bodies.length, 4);
+  assert.equal(bodies[0].reasoning_effort, 'minimal');
+  assert.equal(bodies[1].reasoning_effort, 'minimal');
+  assert.equal(Object.hasOwn(bodies[2], 'reasoning_effort'), false);
+  assert.equal(Object.hasOwn(bodies[3], 'reasoning_effort'), false);
+});
+
 test('local-model diagnostics expose only allowlisted failure codes and operations', async () => {
   const { runLocalModelExample, parseLocalModelCLI } = await import('../examples/local-model-workflow.mjs');
   for (const [body, code] of [['{', 'LOCAL_CHAT_JSON_INVALID'], [JSON.stringify({ model: 'wrong', choices: [{ finish_reason: 'stop', message: { content: '{}' } }] }), 'LOCAL_CHAT_MODEL_MISMATCH']]) {
