@@ -168,7 +168,7 @@ Questions and reproducible reports are welcome in
 [GitHub Issues](https://github.com/louiscalata/nisi/issues). See the
 [contribution policy](https://github.com/louiscalata/nisi/blob/main/CONTRIBUTING.md)
 and [security scope](https://github.com/louiscalata/nisi/blob/main/SECURITY.md).
-Pull requests are not currently accepted. Maintained by Louis Calata; licensed
+Pull requests are not accepted. Maintained by Louis Calata; licensed
 under [Apache-2.0](https://github.com/louiscalata/nisi/blob/main/LICENSE).
 
 ## Background

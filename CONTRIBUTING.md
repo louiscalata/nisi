@@ -1,10 +1,10 @@
 # Contributing
 
-This repository is published as a reference, not as a project seeking contributors.
+Thank you for looking. This repository is published as a reference, not as a project seeking contributors.
 
 **Issues are welcome.** Please open an issue if a refusal code fires on the wrong
 input, a boundary can be bypassed, or the README makes a claim the code does not
-support. Include a concrete counterexample or a failing test when possible.
+support. A concrete counterexample is useful; a failing test is better than either.
 
 **Pull requests are not being accepted.** This is not about the quality of the
 contribution. Under Apache-2.0 §5, contributions are subject to the licence
