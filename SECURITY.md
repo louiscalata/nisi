@@ -43,7 +43,7 @@ a security certification or permission to release software.
 
 This has not been independently audited. It is not certified, and nothing in it
 should be read as a verification, acceptance or correctness authority. The code
-states this in its output, and this file will continue to say so.
+states this in its output, and this file will not claim otherwise.
 
 Two limits are worth stating plainly because they are easy to misread:
 
