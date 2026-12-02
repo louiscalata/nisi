@@ -196,7 +196,7 @@ export function createAFMContentExecutor(options) {
         if (typeof taskId !== 'string' || !Object.hasOwn(fixedItems, taskId)) return refuse('NO_CONTENT_FOR_REQUEST', taskId);
 
         // The gate runs first. Nothing is spawned, and no bytes leave this
-        // process, unless grant admission accepts this exact item.
+        // process unless the grant admits this exact item at execution time.
         const admitted = grant.admitContent(fixedItems[taskId]);
         if (!admitted.ok) return refuse(`CONSENT_${admitted.code}`, taskId);
 
