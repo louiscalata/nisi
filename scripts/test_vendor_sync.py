@@ -56,6 +56,27 @@ def release(directory, version, entries=None, *, files=None, **overrides):
 
 
 class VendorSyncTests(unittest.TestCase):
+    def test_rejects_archive_with_too_many_directories(self):
+        script = runpy.run_path(str(SCRIPT))
+        with tempfile.TemporaryDirectory() as directory:
+            archive_path = Path(directory) / "directories.tgz"
+            with tarfile.open(archive_path, "w:gz") as archive:
+                for number in range(4097):
+                    info = tarfile.TarInfo(f"package/directory-{number}")
+                    info.type = tarfile.DIRTYPE
+                    archive.addfile(info)
+            archive_data = archive_path.read_bytes()
+            stage = Path(directory) / "stage"
+            stage.mkdir()
+            manifest = {
+                "archive_bytes": len(archive_data),
+                "archive_sha256": script["digest"](archive_data),
+                "files": {},
+            }
+            with self.assertRaisesRegex(ValueError, "too many members"):
+                script["unpack"](archive_data, stage, manifest)
+            self.assertLess(len(list(stage.iterdir())), 4097)
+
     def test_rejects_compressed_archive_that_expands_past_limit(self):
         script = runpy.run_path(str(SCRIPT))
         with tempfile.TemporaryDirectory() as directory:

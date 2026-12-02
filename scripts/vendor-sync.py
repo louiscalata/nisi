@@ -28,6 +28,7 @@ DEVICE = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?", re.IGNORE
 MANIFEST = "manifest.json"
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_EXTRACTED_BYTES = 64 * 1024 * 1024
+MAX_EXTRA_MEMBERS = 4096
 ROOT_ENTRIES = {MANIFEST, "package"}
 AT_FDCWD = -100
 RENAME_NOREPLACE = 1
@@ -191,7 +192,11 @@ def unpack(data: bytes, stage: pathlib.Path, manifest: dict) -> None:
         raise ValueError("Archive size or SHA-256 mismatch")
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         extracted = 0
+        members = 0
         for member in archive:
+            members += 1
+            if members > len(manifest["files"]) + MAX_EXTRA_MEMBERS:
+                raise ValueError("Archive has too many members")
             parts = path_parts(member.name)
             if parts[0] != "package" or not (member.isdir() or (len(parts) > 1 and member.isfile())):
                 raise ValueError(f"Unexpected archive entry: {member.name!r}")
