@@ -4,10 +4,10 @@ Projects consume Nisi from a pinned [GitHub Release](https://github.com/louiscal
 
 Copy [`scripts/vendor-sync.py`](../scripts/vendor-sync.py) into your project's `scripts/` directory and record its source path. The script uses only the Python standard library and supports Python 3.9 and later.
 
-Run these commands from the consumer's checkout and use a dedicated vendor directory. If this is your first v0.3.2 sync, put the [v0.3.2 manifest](release-manifests/v0.3.2/manifest.json) in `vendor/nisi/` first. That release predates the manifest asset.
+Run these commands from the consumer's checkout and use a dedicated vendor directory. The v0.3.3 GitHub Release includes a schema 1 `manifest.json` asset. For the first sync from an older release, the existing v0.3.2 manifest can remain in place; sync reads the new release manifest when changing tags.
 
 ```sh
-python3 scripts/vendor-sync.py sync --tag v0.3.2 --dest vendor/nisi
+python3 scripts/vendor-sync.py sync --tag v0.3.3 --dest vendor/nisi
 python3 scripts/vendor-sync.py check --dest vendor/nisi
 ```
 
@@ -27,7 +27,7 @@ git update-index --chmod=+x vendor/nisi/package/bin/nisi.mjs
 
 Commit the generated `manifest.json` and `package/` together. The schema 1 manifest pins the release version and source commit, the archive URL, size and SHA-256, and the SHA-256 of every file under `package/`. Sync fetches `nisi-<version>.tgz` from the tag's GitHub Release. It checks the archive's size and hash before reading the tarball, then verifies the staged package and its `package.json` name, version, license, and `engines.node` against the manifest. Use the script for every refresh, and never edit `package/` by hand. Sync stops if it finds unlisted entries or if the destination changes while the new bundle is being staged.
 
-For the already-pinned tag, sync uses the manifest in the destination. Restore the committed manifest if it is missing or corrupt before retrying v0.3.2. For a new pin or a bump, sync reads `manifest.json` from the new tag's release assets. Sync preserves the manifest bytes in both cases and accepts archives up to 64 MiB. Release maintainers publish that schema 1 manifest with the archive, with the full tagged commit and file hashes for the exact published bytes.
+For the already-pinned tag, sync uses the manifest in the destination. Restore the committed manifest if it is missing or corrupt before retrying that tag. For a new pin or a bump, sync reads `manifest.json` from the new tag's release assets. Sync preserves the manifest bytes in both cases and accepts archives up to 64 MiB. Release maintainers publish that schema 1 manifest with the archive, with the full tagged commit and file hashes for the exact published bytes.
 
 For an offline sync, pass `--archive /path/to/nisi-<version>.tgz` and point it at the archive file itself. If the destination does not already pin that tag, put the matching release `manifest.json` next to the local archive. To bump, run `sync` with the new tag, review the generated manifest and package diff, then commit both. Update any consumer-specific version or manifest hash checks as part of that bump.
 
