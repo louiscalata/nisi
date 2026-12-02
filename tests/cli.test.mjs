@@ -42,6 +42,7 @@ test('help and version are side-effect free and print the package version', () =
     const help = invoke(['--help'], cwd);
     assert.equal(help.status, 0, help.stderr);
     assert.match(help.stdout, /Usage:[\s\S]*nisi demo[\s\S]*nisi local-model[\s\S]*nisi validate/);
+    assert.match(help.stdout, /--timeout-ms N[^\n]*1 to 86400000[\s\S]*--reasoning-effort L[^\n]*none, minimal, low, medium, high/);
     assert.equal(help.stderr, '');
     assert.deepEqual(fs.readdirSync(cwd), []);
 

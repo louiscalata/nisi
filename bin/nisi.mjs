@@ -26,8 +26,8 @@ Usage:
 Commands:
   demo          Run the deterministic workflow example. No model is called.
   local-model   Run the JSON workflow against two configured loopback models.
-                --timeout-ms sets the request timeout in milliseconds.
-                --reasoning-effort sets the local model reasoning level.
+                --timeout-ms N        Request timeout in ms, 1 to 86400000 (default 180000).
+                --reasoning-effort L  One of none, minimal, low, medium, high (default: not sent).
   validate      Check one run journal, or the .jsonl journals and workflow reports
                 in one directory. NISI_JOURNAL or NISI_DATA_DIR may replace the
                 flag. The summary has counts and reason codes, not payloads.

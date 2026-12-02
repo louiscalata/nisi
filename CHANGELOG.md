@@ -5,7 +5,7 @@ public source tree and does not include private experiments.
 
 ## Unreleased
 
-- CLI: `nisi local-model` accepts optional `--timeout-ms` and `--reasoning-effort` flags (PR #TBD).
+- CLI: `nisi local-model` accepts optional `--timeout-ms` and `--reasoning-effort` flags (PR #143).
 
 - Tests: `npm run test:fuzz` runs bounded, seeded checks for canonical JSON, workflow reports, and journal, store, and anchor readers. The Linux and Windows Node.js CI jobs run it as a separate step (PR #132).
 
