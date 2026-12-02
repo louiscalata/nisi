@@ -58,6 +58,8 @@ Merge a pull request only when all five jobs are green. A queued job is not a pa
 
 ## Hard rules
 
+- Do not copy code from `old-phone-os` (GPL-3.0-or-later) into this Apache-2.0 repository. Copying code from this repository into `old-phone-os` is allowed.
+
 - Do not commit secrets, API keys, or journal payloads. Errors must not echo keys or response bodies.
 - Report `NOT_RUN` when a check was not run. A skipped live model, a skipped Jev call, or a Linux-only run is not a pass for that thing. Do not invent scores.
 - Do not tag, create a GitHub Release, or publish to npm unless Louis says yes. Keep the package version stable until the next authorized release.
