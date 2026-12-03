@@ -56,7 +56,7 @@
     "repairResumesChecks": true
   },
   "editorBrowser": {
-    "environment": "Codex in-app browser",
+    "environment": "isolated browser session",
     "heading": "# Nisi v0.1",
     "title": "Nisi v0.1 on GitHub — Editable Draft",
     "sectionTextareas": 10,

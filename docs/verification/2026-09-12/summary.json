@@ -34,7 +34,7 @@
     "repairResumesChecks": true
   },
   "editorBrowser": {
-    "environment": "Codex in-app browser; isolated copy with a distinct recovery key",
+    "environment": "isolated browser session; separate recovery key",
     "sectionTextareas": 10,
     "aboutTextareas": 1,
     "typing": "hello Nisi 123 entered once; Enter then Backspace preserved it",

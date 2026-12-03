@@ -47,7 +47,7 @@ Each record is scoped to the version it names. The Windows check is one machine 
 | [v0.3.0 Windows hardware check](verification-v0.3-windows.md) | You want to know how the CLI and journal store behaved on one real Windows PC. |
 | [v0.3.1 release preparation](release-notes/v0.3.1.md) | You want the preparation notes for the published v0.3.1 release. |
 | [v0.3.1 Jev post-analysis](jev/post-v0.3.1.md) | You want the record marking the Jev post-analysis as `NOT_RUN`. |
-| [Raw verification files](verification/) | You want the logs, manifests and summaries behind those records, in the dated folders `2026-09-11`, `2026-09-12` and `2026-09-12-v0.1`. |
+| [Raw verification files](verification/) | You want the manifests and summaries behind those records, in the dated folders `2026-09-11`, `2026-09-12` and `2026-09-12-v0.1`. |
 | [Review records](reviews/) | You want the written reviews of earlier pushes and of the main branch. |
 
 Coverage by version:
@@ -75,7 +75,7 @@ Coverage by version:
 
 ## Background
 
-Nisi grew out of "initiate online code mode", a saved set of instructions (an assistant skill) that Louis Calata uses to organize coding work with an AI assistant. Its rules became this library: fixed scope, defined responsibilities, separate review and bounded repair. Codex and Claude were used during development.
+Nisi applies a structured process to coding tasks: fixed scope, defined responsibilities, separate review, and bounded repair.
 
 ## Earlier material
 
