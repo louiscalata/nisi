@@ -55,6 +55,7 @@ function copy(x, stack = new Set(), budget = { values: 0, units: 0 }) {
     out = {};
     for (const k of keys) {
       if (BAD.has(k) || !k.isWellFormed()) throw err('ENTRY');
+      if ((budget.units += k.length) > MAX_COPY_STRING_UNITS) throw err('ENTRY');
       const d = Object.getOwnPropertyDescriptor(x, k);
       if (!d || !d.enumerable || !('value' in d)) throw err('ENTRY');
       out[k] = copy(d.value, stack, budget);
@@ -126,7 +127,7 @@ function entryOf(input, now, budget) {
 function stringUnits(value) {
   if (typeof value === 'string') return value.length;
   if (value === null || typeof value !== 'object') return 0;
-  return Object.values(value).reduce((units, child) => units + stringUnits(child), 0);
+  return Object.entries(value).reduce((units, [key, child]) => units + key.length + stringUnits(child), 0);
 }
 function redact(e, paths, budget) {
   let changed = false;
