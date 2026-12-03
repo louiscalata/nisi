@@ -24,7 +24,7 @@ File Access Policy grant, a task-to-file map, and an optional timeout:
 
 ```js
 const adapter = createAppleFoundationModelsAdapter({
-  binary: '/Users/you/.nisi/bin/nisi-afm-content-probe', // absolute path
+  binary: '/path/to/.nisi/bin/nisi-afm-content-probe', // absolute path
   binarySHA256: actualBinaryDigest,
   grant,
   items: { 'task.read': { filePath: absoluteDocumentPath, kind: 'markdown' } },

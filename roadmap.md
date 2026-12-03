@@ -1,12 +1,12 @@
 # Nisi roadmap
 
-Canonical project roadmap. Updated November 21, 2026 (Pacific time). Product name: Nisi.
-Source version: 0.3.2. [GitHub released v0.3.2](https://github.com/louiscalata/nisi/releases/tag/v0.3.2)
-on November 18, 2026 Pacific time. The npm registry has no Nisi release. v0.2.1 and v0.3.0 shipped the items listed under those headings.
+Canonical project roadmap. Updated December 3, 2026. Product name: Nisi.
+Source version: 0.3.3. [GitHub released v0.3.3](https://github.com/louiscalata/nisi/releases/tag/v0.3.3)
+on December 2, 2026. The npm registry has no Nisi release. v0.2.1 and v0.3.0 shipped the items listed under those headings.
 v0.3.0 added the `reasoningEffort` option, the optional Jev advisor and the
 harder-task benchmark. v0.3.1 added the built-in Jev client, harder-task set v2,
-the local-chat timeout fix, and `nisi validate`. The v0.3.2 release adds explicit hosted-judge opt-in and the host-held journal
-anchor. The changelog tracks later unreleased changes. Public v0.2.0 scope: a Node.js CLI and library with the existing workflow APIs,
+the local-chat timeout fix, and `nisi validate`. v0.3.2 adds explicit hosted-judge opt-in and the host-held journal
+anchor; v0.3.3 adds local-chat validation, archive limits, local-model CLI flags, and validation hardening. The changelog tracks later unreleased changes. Public v0.2.0 scope: a Node.js CLI and library with the existing workflow APIs,
 the run journal, and its store. The CLI exposes fixed demonstrations; the private
 native repository workflow and other private features remain outside this
 public release. GitHub rc.1 and rc.2 remain historical prereleases. Package
@@ -30,10 +30,8 @@ commit `fc8bf1b`.
   Current main `18894c43ed4b710c5713c69ab0a25400e1229780` passed all five CI jobs
   in [run 44922793508](https://github.com/louiscalata/nisi/actions/runs/44922793508):
   Python and the Ubuntu/Windows Node 22/24 matrix.
-- Claude Fable 5.1 supplied a design brainstorm from an abstract description;
-  Claude Sonnet 5.5 reviewed the exact guard/test excerpt and returned PASS with
-  no issues. Daybreak Blue then reviewed the exact source diff read-only and
-  found no actionable issue; it did not run checks.
+- Design and source reviews found no actionable issues; reviewers did not run
+  checks.
 - The source correction is merged; the package version and v0.3.2 release
   remain unchanged, with no npm registry release.
 
@@ -276,8 +274,7 @@ the current GitHub archive status. Current status and open items are listed abov
   gate. Evidence since: the `test (windows-latest, 22)` and `test (windows-latest, 24)`
   jobs of [run 43719693869](https://github.com/louiscalata/nisi/actions/runs/43719693869)
   (commit `3bfc602`) each passed with 351 tests, 349 passed, 0 failed, 2 skipped.
-  Their logs name the machine `LOUISAURORAR12` (the self-hosted `pc-win`
-  runner), not a GitHub-hosted image. That is a Windows CI result on one PC;
+  The Windows jobs used the self-hosted `pc-win` runner, not a GitHub-hosted image. That is a Windows CI result on one PC;
   it is not a supported-platform matrix or a repeat of the v0.3.0 one-PC note.
 - [ ] Distribution, installation and release checks before package publication.
   Open for the npm registry only. `npm run check:cli-package` passed in the
@@ -330,10 +327,9 @@ These are development benchmarks, not a new release or a provider certification.
 
 ## Local source safety candidate — 2026-11-21
 
-On audited main `a6a32b9150372c55f28355b0c59f3be243085b09`, a local-only
-candidate on `codex/nisi-deslop-fixes` rejects short reads after a file shrinks
-during validation, compares nested JSON object IDs independently of key order,
-and removes four declarations with no references. Regression cases cover the
+The source-safety changes reject short reads after a file shrinks during
+validation, compare nested JSON object IDs independently of key order, and
+remove four declarations with no references. Regression cases cover the
 valid-prefix shrink race, reordered nested object keys, array order, and
 boolean/integer distinction. No new release is claimed.
 
@@ -344,4 +340,4 @@ lint and formatting, frozen-task reproducibility, the generator tests, package
 chart check, and `git diff --check` all passed locally. Luna's read-only review
 found no actionable issue in the seven changed source/test files. The full
 hosted CI run 209 passed all five jobs: Python and the Ubuntu/Windows Node 22/24
-matrix. Independent Claude review is NOT_RUN. No API Free Pool request was made.
+matrix. An independent review was NOT_RUN. No hosted API request was made.
