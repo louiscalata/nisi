@@ -43,7 +43,7 @@ Follow the [consumption guide](consuming.md) to pin a GitHub release and sync it
 
 In a source checkout, run `npm ci`, then `npm run check`. The demo does not need them.
 
-CI runs on Linux and Windows with Node.js 22 and 24. The [v0.1 verification record](verification.md) covers macOS, and the [Windows hardware check](verification-v0.3-windows.md) covers one real PC.
+CI runs on Linux, Windows and macOS with Node.js 22 and 24. The [Windows hardware check](verification-v0.3-windows.md) covers one real PC.
 
 ## Commands
 
