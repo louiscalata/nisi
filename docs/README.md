@@ -57,6 +57,8 @@ Coverage by version:
 - **v0.3.1:** adds the Jev client, harder-task set v2, the local-chat transport timeout fix, and `nisi validate`. Covered by tests and Linux/Windows CI on Node.js 22 and 24, with publication checks in the [release notes](https://github.com/louiscalata/nisi/releases/tag/v0.3.1). No local-model end-to-end run or repeated Windows hardware check was performed. Jev was not called during [source preparation](jev/pre-v0.3.1.md).
 - **v0.3.2:** adds the host-held journal anchor, harder journal reads, an opt-in remote judge, and the `https` Jev client. Covered by tests and Linux/Windows CI on Node.js 22 and 24, and by a Mac `npm run check` after the test-only fixture fix in PR #70. Hosted CI has no macOS job. No local-model end-to-end run or repeated Windows hardware check was performed. The harder-task re-measure is [recorded as `NOT_RUN`](reviews/2026-11-10-live-model-remeasure.md). See the [v0.3.2 notes](release-notes/v0.3.2.md).
 
+- **v0.3.3 (in preparation):** includes the malformed local-chat envelope fix, vendor-sync archive limits, local-model CLI flags, and validation hardening. See [release notes](release-notes/v0.3.3.md). CI, including the hosted macOS job, is pending PR review and merge. No local-model end-to-end run or harder-task re-measure is planned for this preparation.
+
 ## Repository layout
 
 | Folder or file | What it holds |

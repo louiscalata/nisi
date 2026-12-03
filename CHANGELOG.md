@@ -3,21 +3,34 @@
 Changes to the public Nisi package are recorded here. This file describes the
 public source tree and does not include private experiments.
 
-## Unreleased
+## 0.3.3
+
+Prepared from main after v0.3.2. See [release notes](docs/release-notes/v0.3.3.md) for scope and checks. Nisi is not published to the npm registry.
+
+- Fix: reject malformed local-chat envelopes as invalid choices (PR #83; commit `faf6fae`).
+
+- Security: cap cumulative extracted bytes and archive member count during vendor sync (PRs #141-142).
+
+- Security: reject NaN validation limits and sanitize consent executor refusals; add consent boundary coverage (PRs #138-140).
+
+- Tests: add bounded seeded fuzz checks for canonical JSON, workflow reports, and journal/store/anchor readers (PR #132).
+
+- Docs and tooling: define the release manifest and GitHub release sync contract (PR #133).
 
 - CLI: `nisi local-model` accepts optional `--timeout-ms` and `--reasoning-effort` flags (PR #143).
 
 - Tests: `npm run test:fuzz` runs bounded, seeded checks for canonical JSON, workflow reports, and journal, store, and anchor readers. The Linux and Windows Node.js CI jobs run it as a separate step (PR #132).
 
-- Docs: `docs/install.md` now describes v0.3.2: running the release archive directly after checking it against `SHA256SUMS`, cloning the v0.3.2 tag, and installing the downloaded `nisi-0.3.2.tgz` file into a project, matching the README quick start (PR #78).
-
-- Docs: the README quick start now downloads the v0.3.2 release archive, checks it against `SHA256SUMS`, extracts it and runs `node package/bin/nisi.mjs` directly (no install step; Nisi has no runtime dependencies), with a Windows PowerShell note. Cloning the tag is kept as the source route (PR #77).
+- Docs: the README quick start and `docs/install.md` now point to the v0.3.3 archive and source tag. The quick start checks `SHA256SUMS`, extracts the archive and runs `node package/bin/nisi.mjs` directly; the Windows PowerShell instructions remain.
 
 - Docs: the `qwen3.8-27b` 14/16 harder-task figures are now labeled as a historical v0.3.0 single-run result from 2026-11-07, not a current measurement. The raw files under `benchmarks/harder/results/` are unchanged. The planned re-measure was dropped (PR #74).
 
 - Tests: the measured-results docs test now matches the published contract-matches, reported-tokens, and harder-task tables, not only accuracy / tokens/s / solved / AUC headers, and scans README, docs, and benchmarks. The two local-pilot tables now say each row is a single run (PR #73).
 
 - Tests: the validate-data smoke-script test skips when `sh` is not available (PR #72). On native Windows, `sh` is often not on PATH, so the spawn failed and the rest of the file was 48 pass, 1 fail, and 6 skipped. Named-pipe validation and Windows link-swap behavior were fine. No production code changed.
+
+## Unreleased
+
 
 ## 0.3.2
 

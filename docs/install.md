@@ -4,26 +4,26 @@ How to run, install and call Nisi. Back to the [documentation index](README.md).
 
 ## Run the demo
 
-Nisi needs Node.js 22 or newer and has no runtime dependencies, so the [v0.3.2 release](https://github.com/louiscalata/nisi/releases/tag/v0.3.2) archive runs as it is. On macOS or Linux:
+Nisi needs Node.js 22 or newer and has no runtime dependencies, so the [v0.3.3 release](https://github.com/louiscalata/nisi/releases/tag/v0.3.3) archive runs as it is. On macOS or Linux:
 
 ```bash
-mkdir nisi-0.3.2 && cd nisi-0.3.2
-curl -fsSLO https://github.com/louiscalata/nisi/releases/download/v0.3.2/nisi-0.3.2.tgz
-curl -fsSLO https://github.com/louiscalata/nisi/releases/download/v0.3.2/SHA256SUMS
+mkdir nisi-0.3.3 && cd nisi-0.3.3
+curl -fsSLO https://github.com/louiscalata/nisi/releases/download/v0.3.3/nisi-0.3.3.tgz
+curl -fsSLO https://github.com/louiscalata/nisi/releases/download/v0.3.3/SHA256SUMS
 shasum -a 256 -c SHA256SUMS    # or: sha256sum -c SHA256SUMS
-tar -xzf nisi-0.3.2.tgz        # unpacks into ./package
+tar -xzf nisi-0.3.3.tgz        # unpacks into ./package
 node --version                 # v22 or newer
 node package/bin/nisi.mjs --version
 node package/bin/nisi.mjs demo
 ```
 
-In Windows PowerShell, use the same steps with `curl.exe` and the built-in `tar`, and compare `(Get-FileHash nisi-0.3.2.tgz -Algorithm SHA256).Hash.ToLower()` with the hash in `SHA256SUMS`.
+In Windows PowerShell, use the same steps with `curl.exe` and the built-in `tar`, and compare `(Get-FileHash nisi-0.3.3.tgz -Algorithm SHA256).Hash.ToLower()` with the hash in `SHA256SUMS`.
 
-From source, `git clone --branch v0.3.2 --depth 1 https://github.com/louiscalata/nisi.git`, then run `node bin/nisi.mjs demo` inside `nisi`.
+From source, `git clone --branch v0.3.3 --depth 1 https://github.com/louiscalata/nisi.git`, then run `node bin/nisi.mjs demo` inside `nisi`.
 
 The demo drafts an intentionally incorrect JavaScript module, runs a syntax check and two assertions, repairs it once and collects a separate review result. It then writes a report to a temporary directory, verifies it by read-back and removes it. Run `node package/examples/workflow.mjs` (or `node examples/workflow.mjs` in a checkout) to keep the report.
 
-The demo calls no model. It treats the candidate as data and never imports it. `--version` prints `0.3.2`, and a completed run prints:
+The demo calls no model. It treats the candidate as data and never imports it. `--version` prints `0.3.3`, and a completed run prints:
 
 ```json
 {
