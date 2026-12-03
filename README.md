@@ -6,7 +6,9 @@
 
 Nisi runs one coding task through draft, checks, tests, separate review and bounded repair, and returns a report. It does not apply the files.
 
-**Status:** v0.3.3 is in release preparation. Its GitHub Release will include `nisi-0.3.3.tgz`, `SHA256SUMS` and a vendor-sync manifest. Requires Node.js 22 or newer on macOS, Linux or Windows. Apache-2.0. Nisi is not on npm.
+**Status:** v0.3.3 is the current published release, with the archive, checksums, and vendor-sync manifest. Requires Node.js 22 or newer on macOS, Linux or Windows. Apache-2.0. Nisi is not on npm. [Website](https://fortheloveof.studio/code/nisi/) · [Latest release](https://github.com/louiscalata/nisi/releases/tag/v0.3.3).
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [LICENSE](LICENSE).
 
 ## Quick start
 
