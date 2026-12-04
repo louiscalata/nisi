@@ -8,7 +8,7 @@ Nisi runs one coding task through draft, checks, tests, separate review and boun
 
 **Status:** v0.3.3 is the current published release, with the archive, checksums, and vendor-sync manifest. Requires Node.js 22 or newer on macOS, Linux or Windows. Apache-2.0. Nisi is not on npm. [Website](https://fortheloveof.studio/code/nisi/) · [Latest release](https://github.com/louiscalata/nisi/releases/tag/v0.3.3).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [LICENSE](LICENSE).
+See [CONTRIBUTING.md](https://github.com/louiscalata/nisi/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/louiscalata/nisi/blob/main/SECURITY.md), and [LICENSE](https://github.com/louiscalata/nisi/blob/main/LICENSE).
 
 ## Quick start
 
@@ -18,14 +18,16 @@ Nisi needs Node.js 22 or newer and has no runtime dependencies, so the release a
 mkdir nisi-0.3.3 && cd nisi-0.3.3
 curl -fsSLO https://github.com/louiscalata/nisi/releases/download/v0.3.3/nisi-0.3.3.tgz
 curl -fsSLO https://github.com/louiscalata/nisi/releases/download/v0.3.3/SHA256SUMS
-shasum -a 256 -c SHA256SUMS    # or: sha256sum -c SHA256SUMS
-tar -xzf nisi-0.3.3.tgz        # unpacks into ./package
-node --version                 # v22 or newer
-node package/bin/nisi.mjs --version
+grep nisi-0.3.3.tgz SHA256SUMS | sed 's|../nisi-0.3.3-assets/||' | shasum -a 256 -c - &&
+tar -xzf nisi-0.3.3.tgz &&      # unpacks into ./package
+node --version &&              # v22 or newer
+node package/bin/nisi.mjs --version &&
 node package/bin/nisi.mjs demo
 ```
 
-In Windows PowerShell, use the same steps with `curl.exe` and the built-in `tar`, and compare `(Get-FileHash nisi-0.3.3.tgz -Algorithm SHA256).Hash.ToLower()` with the hash in `SHA256SUMS`.
+The published `SHA256SUMS` lists files under `../nisi-0.3.3-assets/`, so the command checks the archive's line using its local filename. On Linux, the pipeline also works with `sha256sum -c -` in place of `shasum -a 256 -c -`.
+
+In Windows PowerShell, use the same steps with `curl.exe` and the built-in `tar`, and compare `(Get-FileHash nisi-0.3.3.tgz -Algorithm SHA256).Hash.ToLower()` with the hash on the `nisi-0.3.3.tgz` line of `SHA256SUMS`.
 
 `--version` prints `0.3.3`. The demo prints this JSON:
 
@@ -41,7 +43,7 @@ In Windows PowerShell, use the same steps with `curl.exe` and the built-in `tar`
 
 The demo uses deterministic callbacks to simulate model drafting and review; it calls no model. It repairs an intentionally incorrect module once, writes a report in a temporary directory, checks it by read-back, and deletes it. `node package/examples/workflow.mjs` runs the same workflow and keeps the report, printing its path. `node package/bin/nisi.mjs --help` lists the other commands.
 
-To work from source instead, run `git clone --branch v0.3.3 --depth 1 https://github.com/louiscalata/nisi.git`, then `node bin/nisi.mjs demo` inside `nisi`. In a source checkout, `npm ci` then `npm run check` runs the structural check and the tests.
+To work from source instead, run `git clone --branch v0.3.3 --depth 1 https://github.com/louiscalata/nisi.git`, then `node bin/nisi.mjs demo` inside `nisi`. In a source checkout, `npm ci` then `npm run check` runs the structural check and the tests. `npm run check` and `npm test` need Python 3 on PATH as `python3` for the editor builder tests.
 
 To use Nisi in another project, [pin and sync a GitHub release](https://github.com/louiscalata/nisi/blob/main/docs/consuming.md).
 
@@ -84,11 +86,11 @@ Nisi never writes the files; your application decides whether to apply the candi
 Real run journals are not in this repository. Point the checker at a directory or one file. It reads locally and prints counts, sha256 and reason codes.
 
 ```bash
-scripts/validate-real-data.sh --data-dir /absolute/path/to/your/nisi-data
-scripts/validate-real-data.sh --journal /absolute/path/to/journal.jsonl
+node package/bin/nisi.mjs validate --data-dir /absolute/path/to/your/nisi-data
+node package/bin/nisi.mjs validate --journal /absolute/path/to/journal.jsonl
 ```
 
-`scripts/validate-real-data.sh --smoke` checks only `fixtures/sample-data/`, which is synthetic. `verified: true` on a journal means the hash chain matches the file, not that the events happened or that a signature was checked.
+In a source checkout, run `node bin/nisi.mjs validate` or `scripts/validate-real-data.sh` with the same flags (`scripts/validate-real-data.sh --smoke` checks only the synthetic `fixtures/sample-data/`). `verified: true` on a journal means the hash chain matches the file, not that the events happened or that a signature was checked.
 
 ## Limits
 
@@ -103,7 +105,7 @@ scripts/validate-real-data.sh --journal /absolute/path/to/journal.jsonl
 
 ## Verification
 
-Release preparation checks are recorded in the [v0.3.3 notes](https://github.com/louiscalata/nisi/blob/main/docs/release-notes/v0.3.3.md). A local-model end-to-end run and the harder-task re-measure were **NOT_RUN**. The [Windows hardware check](https://github.com/louiscalata/nisi/blob/main/docs/verification-v0.3-windows.md) covers one PC on v0.3.0 and was not repeated. The [published release notes](https://github.com/louiscalata/nisi/releases/tag/v0.3.3) record checks performed at publication.
+Release preparation checks are recorded in the [v0.3.3 notes](https://github.com/louiscalata/nisi/blob/main/docs/release-notes/v0.3.3.md). A local-model end-to-end run and the harder-task re-measure were **NOT_RUN**. The [Windows hardware check](https://github.com/louiscalata/nisi/blob/main/docs/verification-v0.3-windows.md) covers one PC on v0.3.0 and was not repeated. The [published release notes](https://github.com/louiscalata/nisi/releases/tag/v0.3.3) contain the release-preparation text, and the v0.3.3 notes above are the updated record.
 
 ## Learn more
 

@@ -23,9 +23,11 @@ function buildFixture(run) {
     const stateFile = path.join(dir, 'state.json');
     const build = (supplied, { optimize = false } = {}) => {
       fs.writeFileSync(stateFile, JSON.stringify(supplied));
-      return spawnSync('python3', [...(optimize ? ['-O'] : []), path.join(base, 'build-editor.py'), 'result.html', stateFile], {
+      const result = spawnSync('python3', [...(optimize ? ['-O'] : []), path.join(base, 'build-editor.py'), 'result.html', stateFile], {
         encoding: 'utf8', timeout: 10_000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
       });
+      assert.ifError(result.error);
+      return result;
     };
     run({ base, markdown, state, build });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
@@ -74,6 +76,7 @@ test('generated editor artifacts reproduce the current source and preserve both 
       const result = spawnSync('python3', [path.join(base, 'build-editor.py'), name, stateFile], {
         encoding: 'utf8', timeout: 10_000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
       });
+      assert.ifError(result.error);
       assert.equal(result.status, 0, result.stderr);
       assert.deepEqual(fs.readFileSync(path.join(base, name)), original, name);
     }
@@ -105,5 +108,6 @@ test('editor generation preserves UTF-8 inputs and exact HTML bytes across text 
   const result = spawnSync('python3', [path.join(root, 'tests/editor-encoding.py')], {
     encoding: 'utf8', timeout: 10_000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
   });
+  assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
 });

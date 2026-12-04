@@ -37,7 +37,8 @@ or fragment. Configure two different model names.
 The local-model command may make inference requests to the endpoint you provide.
 `;
 
-const USAGE_ERROR = `Invalid command or arguments. Run "nisi --help" for usage.`;
+const LOCAL_MODEL_ARGUMENTS = 'local-model needs ENDPOINT AUTHOR_MODEL REVIEWER_MODEL, then optional --timeout-ms N and --reasoning-effort LEVEL, each at most once.';
+const LOCAL_MODEL_CONFIG = 'Use an HTTP endpoint at literal 127.0.0.1 or [::1], without credentials, query or fragment, and valid model names.';
 const MAX_ENDPOINT_LENGTH = 2_048;
 const MAX_MODEL_NAME_LENGTH = 128;
 
@@ -105,6 +106,11 @@ async function emit(stream, value) {
   }
 }
 
+async function usageError(stderr, reason = '') {
+  await emit(stderr, `Invalid command or arguments. ${reason ? `${reason} ` : ''}Run "nisi --help" for usage.`);
+  return 2;
+}
+
 function summarize(report) {
   return {
     outcome: report?.outcome ?? 'ERROR',
@@ -125,8 +131,7 @@ export async function runCli(args, options = {}) {
     return 2;
   }
   if (!Array.isArray(args) || args.some(value => typeof value !== 'string')) {
-    await emit(stderr, USAGE_ERROR);
-    return 2;
+    return usageError(stderr);
   }
 
   if (args.length === 0 || args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
@@ -142,8 +147,7 @@ export async function runCli(args, options = {}) {
     const { parseValidateArgs, validateData } = await import(new URL('../history/validate-data.mjs', physicalEntryURL).href);
     const parsed = parseValidateArgs(args.slice(1), options.env ?? process.env);
     if (!parsed.ok) {
-      await emit(stderr, USAGE_ERROR);
-      return 2;
+      return usageError(stderr, 'validate needs exactly one of --journal FILE or --data-dir DIR, or NISI_JOURNAL or NISI_DATA_DIR.');
     }
     let summary;
     try { summary = validateData(parsed); }
@@ -172,15 +176,13 @@ export async function runCli(args, options = {}) {
     for (let index = 0; index < flags.length;) {
       const flag = flags[index++];
       if ((flag !== '--timeout-ms' && flag !== '--reasoning-effort') || index >= flags.length || seenFlags.has(flag)) {
-        await emit(stderr, USAGE_ERROR);
-        return 2;
+        return usageError(stderr, LOCAL_MODEL_ARGUMENTS);
       }
       seenFlags.add(flag);
       const value = flags[index++];
       if (flag === '--timeout-ms') {
         if (!/^[1-9][0-9]{0,8}$/u.test(value) || Number(value) > 86_400_000) {
-          await emit(stderr, USAGE_ERROR);
-          return 2;
+          return usageError(stderr, '--timeout-ms must be a whole number from 1 to 86400000.');
         }
         parsedFlags.timeoutMs = Number(value);
       } else {
@@ -188,36 +190,39 @@ export async function runCli(args, options = {}) {
       }
     }
     if (args.length < 4 || positional.length !== 3) {
-      await emit(stderr, USAGE_ERROR);
-      return 2;
+      return usageError(stderr, LOCAL_MODEL_ARGUMENTS);
     }
     if (parsedFlags.reasoningEffort !== undefined) {
       try {
         const { LOCAL_CHAT_REASONING_EFFORTS } = await import(new URL('../adapters/local-chat.mjs', physicalEntryURL).href);
         if (!LOCAL_CHAT_REASONING_EFFORTS.includes(parsedFlags.reasoningEffort)) {
-          await emit(stderr, USAGE_ERROR);
-          return 2;
+          return usageError(stderr, '--reasoning-effort must be one of none, minimal, low, medium, high.');
         }
       } catch {
-        await emit(stderr, USAGE_ERROR);
-        return 2;
+        return usageError(stderr);
       }
     }
     const [, endpoint, authorModel, reviewerModel] = args;
     if (endpoint.length > MAX_ENDPOINT_LENGTH || authorModel.length > MAX_MODEL_NAME_LENGTH || reviewerModel.length > MAX_MODEL_NAME_LENGTH) {
-      await emit(stderr, USAGE_ERROR);
-      return 2;
+      return usageError(stderr, LOCAL_MODEL_CONFIG);
+    }
+    const trimmedAuthorModel = authorModel.trim();
+    if (endpoint.trim() && trimmedAuthorModel && trimmedAuthorModel === reviewerModel.trim()) {
+      return usageError(stderr, 'Author and reviewer model names must differ.');
     }
     let local;
-    let config;
     try {
       local = options.localModel ?? await import(new URL('../examples/local-model-workflow.mjs', physicalEntryURL).href);
+    } catch {
+      return usageError(stderr);
+    }
+    let config;
+    try {
       config = local.parseLocalModelCLI([endpoint, authorModel, reviewerModel]);
       if (parsedFlags.timeoutMs !== undefined) config = { ...config, timeoutMs: parsedFlags.timeoutMs };
       if (parsedFlags.reasoningEffort !== undefined) config = { ...config, reasoningEffort: parsedFlags.reasoningEffort };
     } catch {
-      await emit(stderr, USAGE_ERROR);
-      return 2;
+      return usageError(stderr, LOCAL_MODEL_CONFIG);
     }
     try {
       const result = await local.runLocalModelExample(config);
@@ -238,8 +243,7 @@ export async function runCli(args, options = {}) {
     }
   }
 
-  await emit(stderr, USAGE_ERROR);
-  return 2;
+  return usageError(stderr);
 }
 
 let invokedAsMain = false;

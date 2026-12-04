@@ -3,6 +3,12 @@
 Changes to the public Nisi package are recorded here. This file describes the
 public source tree and does not include private experiments.
 
+## Unreleased
+
+- Docs: fix the v0.3.3 quick-start checksum step to check the archive's line in the published `SHA256SUMS`.
+
+- CLI: explain invalid `validate` and `local-model` arguments without printing input values.
+
 ## 0.3.3
 
 Prepared from main after v0.3.2. See [release notes](docs/release-notes/v0.3.3.md) for scope and checks. Nisi is not published to the npm registry.
@@ -28,9 +34,6 @@ Prepared from main after v0.3.2. See [release notes](docs/release-notes/v0.3.3.m
 - Tests: the measured-results docs test now matches the published contract-matches, reported-tokens, and harder-task tables, not only accuracy / tokens/s / solved / AUC headers, and scans README, docs, and benchmarks. The two local-pilot tables now say each row is a single run (PR #73).
 
 - Tests: the validate-data smoke-script test skips when `sh` is not available (PR #72). On native Windows, `sh` is often not on PATH, so the spawn failed and the rest of the file was 48 pass, 1 fail, and 6 skipped. Named-pipe validation and Windows link-swap behavior were fine. No production code changed.
-
-## Unreleased
-
 
 ## 0.3.2
 
