@@ -1,6 +1,6 @@
 # Copyright 2026 Louis Calata
 # SPDX-License-Identifier: Apache-2.0
-"""Direct tests for the harder-v2 generators (LOU-87).
+"""Direct tests for the harder-v2 generators.
 
 check_reproducible.py pins the whole task set by hash; these tests pin the reference
 validator in gen_structured-data.py case by case, and check that every generator returns
