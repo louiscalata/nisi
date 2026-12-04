@@ -16,7 +16,7 @@
       "failed": 0,
       "skipped": 0,
       "cancelled": 0,
-      "log": "node22-check.log"
+      "summary": "validation-summary.json"
     },
     {
       "node": "24.18.0",
@@ -25,7 +25,7 @@
       "failed": 0,
       "skipped": 0,
       "cancelled": 0,
-      "log": "node24-check.log"
+      "summary": "validation-summary.json"
     }
   ],
   "staticFixtures": {

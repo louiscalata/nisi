@@ -248,6 +248,7 @@ async function call(state, payload, operation, receipts, transform) {
     const envelope = strictJSON(raw);
     if (!isRecord(envelope) || !Array.isArray(envelope.choices) || envelope.choices.length !== 1) fail('LOCAL_CHAT_CHOICES_INVALID');
     const choice = envelope.choices[0];
+    if (!isRecord(choice)) fail('LOCAL_CHAT_CHOICES_INVALID');
     if (choice.finish_reason !== 'stop') fail('LOCAL_CHAT_FINISH_REFUSED');
     if (envelope.model !== state.model) fail('LOCAL_CHAT_MODEL_MISMATCH');
     const content = choice.message?.content;

@@ -173,7 +173,6 @@ under [Apache-2.0](https://github.com/louiscalata/nisi/blob/main/LICENSE).
 
 ## Background
 
-Nisi grew out of **initiate online code mode**, the assistant skill Louis uses
-to organize coding work. Its portable rules became this library: fixed scope,
-defined responsibilities, separate review, and bounded repair. The assistant
-skill is optional. Codex and Claude were used during development.
+Nisi's workflow combines fixed task scope, explicit responsibilities, separate
+review, and bounded repair. The library returns a candidate and a report so the
+calling application can decide what to do with the proposed changes.
