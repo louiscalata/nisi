@@ -35,7 +35,7 @@
     connecting: { label: 'Connecting save…', disabled: true, message: null },
     browser: { label: 'Save in browser', disabled: false, message: null },
     private: { label: 'Save private draft', disabled: false, message: null },
-    unavailable: { label: 'Save in browser', disabled: false, message: 'Claude save is unavailable; browser backup and downloads still work.' },
+    unavailable: { label: 'Save in browser', disabled: false, message: 'Private saving is unavailable. You can still use browser backup and downloads.' },
   };
   /** @type {Record<EditorState['backup'], {value: boolean, label: (changed: boolean) => string}>} */
   const backupView = {
@@ -51,7 +51,7 @@
     'browser-failed': { busy: false, message: 'Browser storage is unavailable. Download Markdown or editable HTML to keep your work.' },
     'private-saved': { busy: false, message: 'Draft saved. GitHub has not changed.' },
     conflict: { busy: false, message: 'Another version was saved. Your browser backup remains available; export your text before reloading.' },
-    'private-failed': { busy: false, message: 'Could not save to Claude. Your text is still here; download a copy.' },
+    'private-failed': { busy: false, message: 'Could not save the private draft. Your text is still here. Download a copy to keep it.' },
   };
   /** @type {Record<EditorState['recovery'], {hidden: boolean, message: string | null}>} */
   const recoveryView = {

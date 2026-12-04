@@ -40,7 +40,7 @@ test('provider connection disables ordinary saving until private or browser rout
     await e.ready();
     assert.equal(e.get('save').disabled, false);
     assert.equal(e.get('save').textContent, result === 'private' ? 'Save private draft' : 'Save in browser');
-    assert.equal(e.get('message').textContent, result === 'error' ? 'Claude save is unavailable; browser backup and downloads still work.' : '');
+    assert.equal(e.get('message').textContent, result === 'error' ? 'Private saving is unavailable. You can still use browser backup and downloads.' : '');
   }
 });
 
@@ -56,7 +56,7 @@ for (const outcome of ['success', 'conflict', 'error', 'success without browser 
     if (outcome.startsWith('success')) { e.faults.writeFails = outcome.includes('without'); pending.resolve(); }
     else pending.reject({ code: outcome });
     await saving;
-    assert.equal(e.get('message').textContent, outcome.startsWith('success') ? 'Draft saved. GitHub has not changed.' : outcome === 'conflict' ? 'Another version was saved. Your browser backup remains available; export your text before reloading.' : 'Could not save to Claude. Your text is still here; download a copy.');
+    assert.equal(e.get('message').textContent, outcome.startsWith('success') ? 'Draft saved. GitHub has not changed.' : outcome === 'conflict' ? 'Another version was saved. Your browser backup remains available; export your text before reloading.' : 'Could not save the private draft. Your text is still here. Download a copy to keep it.');
     for (const id of ['save', 'about', 'edit-section-one', 'add', 'restore']) assert.equal(e.get(id).disabled, false, id);
     assert.equal(e.get('storage').textContent, outcome.includes('without') ? 'Browser backup unavailable · save or download your draft' : outcome === 'success' ? 'Draft ready to edit' : 'Edits backed up in this browser');
     e.faults.writeFails = true;
