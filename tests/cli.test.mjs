@@ -238,34 +238,55 @@ test('local-model accepts optional timeout and reasoning flags without changing 
   assert.deepEqual(configs[1], { endpoint, authorModel: 'author', reviewerModel: 'reviewer' });
 });
 
-test('invalid local-model flags return generic usage without echoing inputs', async () => {
-  const sentinel = 'private-flag-sentinel';
-  const endpoint = `http://${sentinel}.invalid/chat`;
-  const invalid = [
-    ['--timeout-ms', '0'], ['--timeout-ms', '-1'], ['--timeout-ms', '1.5'],
-    ['--timeout-ms', '86400001'], ['--timeout-ms', 'abc'], ['--timeout-ms', '1e3'],
-    ['--timeout-ms', '1', '--timeout-ms', '2'], ['--unknown', sentinel],
-    ['--timeout-ms'], ['--reasoning-effort', 'extreme'],
-  ];
-  for (const flags of invalid) {
-    const args = ['local-model', endpoint, sentinel, 'reviewer', ...flags];
+const localModelArgumentsReason = 'local-model needs ENDPOINT AUTHOR_MODEL REVIEWER_MODEL, then optional --timeout-ms N and --reasoning-effort LEVEL, each at most once.';
+const localModelConfigReason = 'Use an HTTP endpoint at literal 127.0.0.1 or [::1], without credentials, query or fragment, and valid model names.';
+
+const privateSentinel = 'private-sentinel';
+for (const [name, args, env] of [
+  ['missing input', [], {}],
+  ['conflicting flags', ['--journal', privateSentinel, '--data-dir', privateSentinel], {}],
+  ['conflicting environment settings', [], { NISI_JOURNAL: privateSentinel, NISI_DATA_DIR: privateSentinel }],
+]) {
+  test(`validate explains ${name} without echoing inputs`, async () => {
     const out = captureWritable(); const err = captureWritable();
-    const localModel = {
-      parseLocalModelCLI: ([e, a, r]) => ({ endpoint: e, authorModel: a, reviewerModel: r }),
-      runLocalModelExample: async () => { throw new Error('must not run'); },
-    };
-    assert.equal(await runCli(args, { stdout: out.stream, stderr: err.stream, localModel }), 2, flags.join(' '));
+    assert.equal(await runCli(['validate', ...args], { stdout: out.stream, stderr: err.stream, env }), 2);
     assert.equal(out.content, '');
-    assert.match(err.content, /Invalid command or arguments/);
-    assert.doesNotMatch(`${out.content}\n${err.content}`, new RegExp(sentinel));
-  }
-  const beforePositionals = captureWritable(); const beforeError = captureWritable();
-  assert.equal(await runCli(['local-model', '--timeout-ms', '10', endpoint, sentinel, 'reviewer'], {
-    stdout: beforePositionals.stream, stderr: beforeError.stream, localModel: {},
-  }), 2);
-  assert.match(beforeError.content, /Invalid command or arguments/);
-  assert.doesNotMatch(`${beforePositionals.content}\n${beforeError.content}`, new RegExp(sentinel));
-});
+    assert.doesNotMatch(err.content, /private-sentinel/);
+    assert.equal(err.content, 'Invalid command or arguments. validate needs exactly one of --journal FILE or --data-dir DIR, or NISI_JOURNAL or NISI_DATA_DIR. Run "nisi --help" for usage.\n');
+  });
+}
+
+const loopbackEndpoint = 'http://127.0.0.1:1/chat';
+const nonLoopbackEndpoint = `http://${privateSentinel}.invalid/chat`;
+const localModelPositionals = [loopbackEndpoint, privateSentinel, 'reviewer'];
+const timeoutReason = '--timeout-ms must be a whole number from 1 to 86400000.';
+for (const [name, args, reason] of [
+  ['unknown flag', [...localModelPositionals, '--unknown', privateSentinel], localModelArgumentsReason],
+  ['repeated flag', [...localModelPositionals, '--timeout-ms', '1', '--timeout-ms', '2'], localModelArgumentsReason],
+  ['missing flag value', [...localModelPositionals, '--timeout-ms'], localModelArgumentsReason],
+  ['flag before positionals', ['--timeout-ms', '10', ...localModelPositionals], localModelArgumentsReason],
+  ...[
+    ['zero', '0'], ['negative', '-1'], ['fractional', '1.5'],
+    ['over the limit', '86400001'], ['nonnumeric', 'abc'], ['exponent notation', '1e3'],
+  ].map(([name, value]) => [`timeout with ${name}`, [...localModelPositionals, '--timeout-ms', value], timeoutReason]),
+  ['unknown effort', [...localModelPositionals, '--reasoning-effort', privateSentinel], '--reasoning-effort must be one of none, minimal, low, medium, high.'],
+  ['missing positional arguments', [nonLoopbackEndpoint], localModelArgumentsReason],
+  ['invalid endpoint', [nonLoopbackEndpoint, 'author', 'reviewer'], localModelConfigReason],
+  ['equal trimmed model names', [nonLoopbackEndpoint, ` ${privateSentinel}`, `${privateSentinel} `], 'Author and reviewer model names must differ.'],
+  ['blank model names', [`${loopbackEndpoint}/${privateSentinel}`, ' ', ''], localModelConfigReason],
+  ['blank endpoint', [' ', privateSentinel, privateSentinel], localModelConfigReason],
+  ['overlong model name', [loopbackEndpoint, 'author', privateSentinel.padEnd(129, 'x')], localModelConfigReason],
+]) {
+  test(`local-model explains ${name} without echoing inputs`, async () => {
+    const { parseLocalModelCLI } = await import('../examples/local-model-workflow.mjs');
+    const out = captureWritable(); const err = captureWritable();
+    const localModel = { parseLocalModelCLI, runLocalModelExample: async () => { throw new Error('must not run'); } };
+    assert.equal(await runCli(['local-model', ...args], { stdout: out.stream, stderr: err.stream, localModel }), 2);
+    assert.equal(out.content, '');
+    assert.doesNotMatch(err.content, /private-sentinel/);
+    assert.equal(err.content, `Invalid command or arguments. ${reason} Run "nisi --help" for usage.\n`);
+  });
+}
 
 test('local-model example includes reasoning_effort only when configured', async () => {
   const { runLocalModelExample } = await import('../examples/local-model-workflow.mjs');

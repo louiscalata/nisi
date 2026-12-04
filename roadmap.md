@@ -337,7 +337,7 @@ boolean/integer distinction. No new release is claimed.
 `python3 -I benchmarks/harder/v2/test_generators.py` passed 11/11. The first PR
 CI run found a Ruff formatting issue in that new test; after correction, Ruff
 lint and formatting, frozen-task reproducibility, the generator tests, package
-chart check, and `git diff --check` all passed locally. Luna's read-only review
+chart check, and `git diff --check` all passed locally. A read-only review
 found no actionable issue in the seven changed source/test files. The full
 hosted CI run 209 passed all five jobs: Python and the Ubuntu/Windows Node 22/24
 matrix. An independent review was NOT_RUN. No hosted API request was made.

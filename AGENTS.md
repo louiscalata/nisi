@@ -24,19 +24,28 @@ Nisi is a Node.js CLI and library (Node.js 22 or newer, Apache-2.0) that runs on
 
 ## Commands
 
-From a source checkout, after `npm ci`. The results below are from the `test (ubuntu-latest, 24)` job of main CI [run 43719693869](https://github.com/louiscalata/nisi/actions/runs/43719693869) on commit `3bfc602` (Node `v24.22.2`, GitHub-hosted Linux, read from the job log). Each step in that job passed. The same run's Linux Node 22 job also reports 351 tests, 350 passed, 1 skipped.
+From a source checkout, after `npm ci`. `npm run check` and `npm test` need Python 3 on PATH as `python3` for the editor builder tests. On 4 December 2026, main CI [run 47377701000](https://github.com/louiscalata/nisi/actions/runs/47377701000) on commit `196db73` passed all seven jobs. The Linux jobs (Node `v22.23.5` and `v24.22.3`) and both macOS jobs reported 580 tests, 579 passed, 0 failed, 1 skipped. Both Windows jobs on the self-hosted pc-win runner reported 580 tests, 574 passed, 0 failed, 6 skipped. Each Node job reported 22 archive files and passed all 7 fuzz tests.
 
 | Command | What a clean run shows |
 | --- | --- |
 | `npm run check:structural` | JSON `"status":"PASS"` and `"sourceFindings":[]` |
 | `npm run check:static` | JSON `"status":"PASS"` and `"sourceFindings":[]` |
-| `npm test` | 351 tests, 350 passed, 0 failed, 1 skipped |
+| `npm test` | 0 failed, 1 skipped on Linux and macOS, 6 skipped on Windows |
 | `npm run check` | Structural check, then the same test result |
-| `npm run check:cli-package` | `"status": "PASS"`, 21 archive files, installed demo |
+| `npm run check:cli-package` | `"status": "PASS"`, 22 archive files, installed demo |
 
 `npm run check:static` is `node tools/check-side-effects.mjs`, which imports `scripts/structural-check.mjs`. It is the same check as `npm run check:structural`.
 
-The skipped test on Linux is `an unregistered script still reports a real Windows spawn refusal`. It runs on Windows. In the same run the Windows jobs report 351 tests, 349 passed, 0 failed, 2 skipped (the symlink-swap test, because Windows has no `O_NOFOLLOW`, and the FIFO test, because Windows has no `mkfifo`). Do not count those skips as failures, and do not count a Linux run as a Windows run.
+Linux and macOS skip `an unregistered script still reports a real Windows spawn refusal`. Windows skips these six tests.
+
+- `a link swapped in after the lstat check is refused by the open` (Windows opens without `O_NOFOLLOW`)
+- `the open uses O_NOFOLLOW and O_NONBLOCK and every descriptor is closed` (Windows opens with `r`)
+- `a journal swapped for a symlink after the lstat check is refused` (this platform has no `O_NOFOLLOW`)
+- `a directory swapped in after the lstat check is refused from the descriptor` (Windows cannot open a directory)
+- `a FIFO is refused at once, with or without a stale lstat` (Windows has no `mkfifo`)
+- `a journal or report swapped for a FIFO after the lstat check is refused at once` (Windows has no `mkfifo`)
+
+Do not count those skips as failures, and do not count a Linux run as a Windows run.
 
 `node bin/nisi.mjs demo` prints `outcome` `COMPLETED`, one repair, and `modelCalls` 0. It calls no model. `node examples/workflow.mjs` keeps the report. `node examples/local-model-workflow.mjs` needs a loopback server and two model names; with no arguments it exits 2 and prints usage. `scripts/validate-real-data.sh --smoke` checks only `fixtures/sample-data/`.
 
