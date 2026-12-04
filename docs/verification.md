@@ -75,8 +75,8 @@ node examples/allow-a-file.mjs
 node docs/editor/check-editor.mjs ./index-typing-revision.html
 ```
 
-Full output is retained for [Node 22](verification/2026-09-11/node22-check.log)
-and [Node 24](verification/2026-09-11/node24-check.log). The
+The [validation summary](verification/2026-09-11/validation-summary.json)
+retains the per-version test totals; detailed command output was not retained. The
 [deterministic workflow record](verification/2026-09-11/deterministic-workflow.json)
 contains both the final report and the report actually written to disk, with
 its matching digest and acknowledgement. Public root and subpath exports were
