@@ -18,7 +18,8 @@ jobs:
     # Every Node test runs on Linux, Windows and macOS. The Apple executor tests use
     # stand-in probes; their Windows fixture launcher does not run Apple models.
     # Swift probes under probes/ need a separate Apple environment.
-    # Linux uses GitHub-hosted Ubuntu; same-repo Windows uses pc-win. Fork PRs stay hosted.
+    # Pushes to main use the self-hosted pc-win runner for Windows.
+    # Every pull request uses GitHub-hosted runners.
     runs-on: ${{ github.event_name == 'push' && matrix.os == 'windows-latest' && fromJSON('["self-hosted","pc-win"]') || matrix.os }}
     strategy:
       fail-fast: false
