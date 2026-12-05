@@ -215,7 +215,7 @@ def chart_outcomes(s: dict) -> None:
     fig = plt.figure(figsize=(10.6, 5.5))
     ax = fig.add_axes([0.23, 0.27, 0.71, 0.51])
     ys = [2, 1, 0]
-    for y, arm in zip(ys, ARMS):
+    for y, arm in zip(ys, ARMS, strict=False):
         good = s[arm]["correct"]
         bad = s[arm]["missed"]
         ax.barh(y, good, height=0.57, color=CORRECT)
@@ -270,7 +270,7 @@ def chart_work(s: dict) -> None:
     repairs = [s[a]["repairs"] for a in ARMS]
     ax1.bar(xs, drafts, color=CALL, width=0.62, label="Draft calls")
     ax1.bar(xs, repairs, bottom=drafts, color=REPAIR, width=0.62, label="Repair calls")
-    for x, arm in zip(xs, ARMS):
+    for x, arm in zip(xs, ARMS, strict=False):
         ax1.text(x, s[arm]["calls"] + 0.25, str(s[arm]["calls"]), ha="center", weight="bold")
         if s[arm]["repairs"]:
             ax1.text(
@@ -283,7 +283,7 @@ def chart_work(s: dict) -> None:
     ax1.set_xticks(list(xs), arm_ticks)
     ax1.legend(loc="upper left", frameon=False, fontsize=9)
     ax2.bar(xs, [s[a]["tokens"] for a in ARMS], color=["#7daec2", CORRECT, CORRECT], width=0.62)
-    for x, arm in zip(xs, ARMS):
+    for x, arm in zip(xs, ARMS, strict=False):
         ax2.text(x, s[arm]["tokens"] + 100, f"{s[arm]['tokens']:,}", ha="center", weight="bold")
     ax2.set_ylim(0, 10000)
     ax2.set_ylabel("Reported prompt + completion tokens")
