@@ -53,5 +53,3 @@ max-complexity = 15
 "benchmarks/harder/v2/generators/gen_state-sim.py" = ["E741", "EXE001", "PTH"]
 "benchmarks/harder/v2/generators/gen_structured-data.py" = ["B905", "C901", "E743", "EXE001", "N802", "PTH"]
 "benchmarks/harder/v2/generators/gen_text-formats.py" = ["B905", "E741", "EXE001", "PTH", "UP031"]
-# benchmarks/value/charts/render.py keeps B905: adding strict= to its zip calls needs its own review.
-"benchmarks/value/charts/render.py" = ["B905"]
