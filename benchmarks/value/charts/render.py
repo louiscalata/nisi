@@ -9,18 +9,17 @@ The source result and dataset are checked by SHA-256 before a figure is drawn.
 
 from __future__ import annotations
 
+import json
+import xml.etree.ElementTree as ET
 from collections import Counter
 from hashlib import sha256
-import json
 from pathlib import Path
-import xml.etree.ElementTree as ET
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FuncFormatter
-
 
 HERE = Path(__file__).resolve().parent
 VALUE = HERE.parent
