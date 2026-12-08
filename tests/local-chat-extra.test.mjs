@@ -125,6 +125,19 @@ test('example repairs an acceptance failure, reruns checks/tests, and reviews wi
   }
 });
 
+test('repair refuses REPAIRED with a falsy candidate', async () => {
+  const adapter = createLocalChatAuthorAdapter({
+    destination: 'LOOPBACK_HTTP', endpoint: 'http://127.0.0.1/chat',
+    model: 'author-model', id: 'extra.author',
+    fetch: queuedFetch([null, false, 0, ''].map(candidate =>
+      jsonResponse(envelope('author-model', { status: 'REPAIRED', candidate, note: 'repaired' })))),
+  });
+  const input = payload({ binding: { ...binding, candidateFingerprint: 'b'.repeat(64) } });
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await rejectsCode(() => adapter.repair(input), 'LOCAL_CHAT_REPAIR_INVALID');
+  }
+});
+
 test('malformed model identity, finish reason, envelope schema, Unicode, and duplicate keys fail closed', async () => {
   const cases = [
     ['identity', reviewer({ model: 'expected', fetch: async () => jsonResponse(envelope('actual', { findings: [], summary: 'x' })) }), 'LOCAL_CHAT_MODEL_MISMATCH'],

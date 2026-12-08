@@ -295,7 +295,7 @@ export function createLocalChatAuthorAdapter(input) {
       return { candidate: output.candidate, evidence: bindingEvidence(bound, { candidateFingerprint: normalized.fingerprint, note: note(output.note) }) }; }); },
     async repair(payload) { return call(state, payload, 'repair', receipts, (output, bound) => {
       exact(output, ['status', 'candidate', 'note']); if (!['REPAIRED', 'NO_CHANGE'].includes(output.status)) fail('LOCAL_CHAT_REPAIR_INVALID');
-      if (output.status === 'NO_CHANGE' && output.candidate !== null) fail('LOCAL_CHAT_REPAIR_INVALID');
+      if (output.status === 'REPAIRED' ? !isRecord(output.candidate) : output.candidate !== null) fail('LOCAL_CHAT_REPAIR_INVALID');
       const candidate = output.status === 'REPAIRED' ? output.candidate : null; const normalized = candidate ? createCandidate(candidate, { authorId: state.id }) : null;
       return { status: output.status, candidate, evidence: bindingEvidence(bound, { candidateFingerprint: normalized?.fingerprint ?? bound.candidateFingerprint, baseCandidateFingerprint: bound.candidateFingerprint, note: note(output.note) }) }; }); }
   });
