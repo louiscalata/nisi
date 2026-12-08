@@ -147,6 +147,26 @@ test('malformed model identity, finish reason, envelope schema, Unicode, and dup
   await rejectsCode(() => duplicateEnvelope.review(payload()), 'LOCAL_CHAT_JSON_DUPLICATE_KEY');
 });
 
+test('schema failure receipts retain the matched model and validated usage', async () => {
+  const adapter = reviewer({ fetch: queuedFetch([
+    reviewerResponse('review-model', { findings: [] }),
+    reviewerResponse('review-model', { findings: [] }, {
+      usage: { prompt_tokens: 11, completion_tokens: 5, total_tokens: 17 },
+    }),
+    reviewerResponse('other-model', { findings: [] }),
+  ]) });
+  await rejectsCode(() => adapter.review(payload()), 'LOCAL_CHAT_OUTPUT_SCHEMA');
+  await rejectsCode(() => adapter.review(payload()), 'LOCAL_CHAT_OUTPUT_SCHEMA');
+  await rejectsCode(() => adapter.review(payload()), 'LOCAL_CHAT_MODEL_MISMATCH');
+  const [invalidOutput, invalidUsage, modelMismatch] = adapter.receipts();
+  assert.equal(invalidOutput.status, 'UNAVAILABLE');
+  assert.equal(invalidOutput.reportedModel, 'review-model');
+  assert.deepEqual({ ...invalidOutput.usage }, { promptTokens: 11, completionTokens: 5, totalTokens: 16 });
+  assert.equal(invalidUsage.usage, null);
+  assert.equal(modelMismatch.reportedModel, null);
+  assert.equal(modelMismatch.usage, null);
+});
+
 test('configuration enforces exact loopback HTTP scope and bounded numeric caps', () => {
   const base = { destination: 'LOOPBACK_HTTP', endpoint: 'http://127.0.0.1/chat', model: 'm', id: 'r' };
   for (const endpoint of ['https://127.0.0.1/chat', 'http://localhost/chat', 'http://user@127.0.0.1/chat', 'http://127.0.0.1/chat?x=1', 'http://127.0.0.1/chat#x']) {

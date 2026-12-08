@@ -208,7 +208,7 @@ async function call(state, payload, operation, receipts, transform) {
   const bound = isRecord(payload?.binding) ? Object.freeze({ ...payload.binding }) : undefined;
   const controller = new AbortController();
   const started = performance.now();
-  let stopCode = null, requestSha256 = null;
+  let stopCode = null, requestSha256 = null, reportedModel = null, usage = null;
   const stop = code => { if (stopCode === null) { stopCode = code; controller.abort(); } };
   const timer = setTimeout(() => stop('LOCAL_CHAT_TIMEOUT'), state.timeoutMs);
   const upstream = payload.signal;
@@ -254,22 +254,27 @@ async function call(state, payload, operation, receipts, transform) {
     const content = choice.message?.content;
     if (choice.message?.tool_calls?.length || choice.message?.refusal) fail('LOCAL_CHAT_FINISH_REFUSED');
     if (typeof content !== 'string' || content.trim() === '') fail('LOCAL_CHAT_EMPTY_RESPONSE');
+    reportedModel = envelope.model;
+    // Capture valid usage before checking the output. If both are invalid, report the output error first.
+    let usageError;
+    try {
+      if (envelope.usage !== undefined) {
+        const {prompt_tokens: promptTokens, completion_tokens: completionTokens, total_tokens: totalTokens} = envelope.usage;
+        if (![promptTokens, completionTokens, totalTokens].every(value => Number.isSafeInteger(value) && value >= 0) ||
+            promptTokens + completionTokens !== totalTokens) fail('LOCAL_CHAT_USAGE_INVALID');
+        usage = {promptTokens, completionTokens, totalTokens};
+      }
+    } catch (error) { usageError = error; }
     const result = cloneFreeze(transform(strictJSON(content), bound));
-    let usage = null;
-    if (envelope.usage !== undefined) {
-      const {prompt_tokens: promptTokens, completion_tokens: completionTokens, total_tokens: totalTokens} = envelope.usage;
-      if (![promptTokens, completionTokens, totalTokens].every(value => Number.isSafeInteger(value) && value >= 0) ||
-          promptTokens + completionTokens !== totalTokens) fail('LOCAL_CHAT_USAGE_INVALID');
-      usage = {promptTokens, completionTokens, totalTokens};
-    }
+    if (usageError) throw usageError;
     if (stopCode || performance.now() - started >= state.timeoutMs) fail(stopCode ?? 'LOCAL_CHAT_TIMEOUT');
-    receipts.push(cloneFreeze({...metadata(), status: 'RESPONSE_VALIDATED', reportedModel: envelope.model,
+    receipts.push(cloneFreeze({...metadata(), status: 'RESPONSE_VALIDATED', reportedModel,
       candidateFingerprint: result.evidence.candidateFingerprint, resultCandidateFingerprint: result.evidence.candidateFingerprint,
       responseSha256: sha256Text(raw), contentSha256: sha256Text(content), usage}));
     return result;
   } catch (error) {
     const code = stopCode ?? (typeof error?.code === 'string' ? error.code : 'LOCAL_CHAT_UNAVAILABLE');
-    receipts.push(cloneFreeze({...metadata(), status: 'UNAVAILABLE', code, reportedModel: null, resultCandidateFingerprint: null, usage: null}));
+    receipts.push(cloneFreeze({...metadata(), status: 'UNAVAILABLE', code, reportedModel, resultCandidateFingerprint: null, usage}));
     fail(code);
   } finally { clearTimeout(timer); try { upstream?.removeEventListener('abort', abort); } catch {} }
 }
