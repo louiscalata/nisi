@@ -11,10 +11,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from pathlib import Path
 import sys
+from pathlib import Path
 from xml.sax.saxutils import escape
-
 
 HERE = Path(__file__).resolve().parent
 MANIFEST = HERE / "packages.json"
