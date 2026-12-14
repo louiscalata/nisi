@@ -4,9 +4,7 @@
 line-length = 120
 target-version = "py310"
 
-# docs/editor/build-editor.py is excluded from formatting and linting: its sha256 is recorded in the
-# dated evidence records docs/verification/2026-09-11/editor-manifest.json,
-# 2026-09-12/source-manifest.json and 2026-09-12-v0.1/source-manifest.json.
+# docs/editor/build-editor.py is excluded from formatting and linting: it is kept byte-stable.
 # Reformat it only when the editor is rebuilt for a new release.
 extend-exclude = ["docs/editor/build-editor.py"]
 # Keep the exclusion when a file is passed by name (editor integrations, pre-commit).

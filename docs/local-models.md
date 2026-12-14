@@ -139,7 +139,7 @@ authored a valid candidate, four assertions passed, and Gemma 4
 (`google/gemma-4-26b-a4b-qat`) reviewed the same candidate successfully. That
 configuration completed within a 90-second total deadline. Other configurations
 were refused: Qwen returned empty final content, and a GPT-OSS review timed out.
-See [verification](verification.md) for all retained outcomes. The adapter is
+The adapter is
 experimental; these runs do not establish general coding quality or measured
 token savings.
 

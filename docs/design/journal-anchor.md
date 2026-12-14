@@ -315,7 +315,7 @@ These tests would be written before any code, in a new `tests/run-journal-anchor
 - **F2: closed to detection** for a host that holds the anchor, including payload rewrites: tests 5 and 6. Attribution and keyed authentication stay with R2.
 - **R1: closed** when the module, tests and documentation exist. It is not closed by this document.
 - **R4 (documentation)** is partly done (`docs/run-journal.md:87`). The anchored behaviour must be added with the module.
-- **Not closed:** R2 (needs the key owner and rotation decision, `roadmap.md:36-37`), the temp-file name note in the review's unknowns, and F1, F4, F5 and R5, which are already done.
+- **Not closed:** R2 (needs the key owner and rotation decision, `roadmap.md`), the temp-file name note in the review's unknowns, and F1, F4, F5 and R5, which are already done.
 
 ## 10. Open decisions
 
@@ -329,7 +329,7 @@ Each has a recommended answer.
 6. **Keep a history of anchors?** No. One record with one pending slot. Add history only if a host asks for it.
 7. **`nisi validate` and the anchor?** Add `--anchor FILE` later, reporting an `anchor` status next to `verified`. Without the flag, `PASS` and `verified: true` keep today's meaning and the documentation keeps saying so.
 8. **Windows ACLs?** Document only. Nisi does not set ACLs.
-9. **R2 timing?** Separate. Decide the key owner and rotation first (`roadmap.md:36-37`).
+9. **R2 timing?** Separate. Decide the key owner and rotation first (`roadmap.md`).
 10. **Release?** None proposed. This design is not a feature, and nothing here is a release.
 
 ## 11. Windows summary

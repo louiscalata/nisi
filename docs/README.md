@@ -42,12 +42,9 @@ Each record is scoped to the version it names. The Windows check is one machine 
 
 | Document | Read it when |
 |---|---|
-| [v0.1 verification](verification.md) | You want the September 2026 checks of Nisi v0.1. |
-| [v0.2 verification](verification-v0.2.md) | You want the checks of the v0.2.0 CLI, journal and store. |
 | [v0.3.0 Windows hardware check](verification-v0.3-windows.md) | You want to know how the CLI and journal store behaved on one real Windows PC. |
 | [v0.3.1 release preparation](release-notes/v0.3.1.md) | You want the preparation notes for the published v0.3.1 release. |
 | [v0.3.1 Jev post-analysis](jev/post-v0.3.1.md) | You want the record marking the Jev post-analysis as `NOT_RUN`. |
-| [Raw verification files](verification/) | You want the manifests and summaries behind those records, in the dated folders `2026-09-11`, `2026-09-12` and `2026-09-12-v0.1`. |
 | [Review records](reviews/) | You want the written reviews of earlier pushes and of the main branch. |
 
 Coverage by version:

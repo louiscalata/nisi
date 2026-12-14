@@ -81,5 +81,5 @@ Updating GitHub's repository description is a separate publishing action.
 This standalone editor and its manuscript preserve the v0.1 README text. They do
 not represent the v0.2 README. Version-specific implementation and verification
 records for the public v0.2 journal and store are maintained in the repository
-root README, `docs/verification-v0.2.md`, and `CHANGELOG.md`. The v0.1 local-chat
+root README and `CHANGELOG.md`. The v0.1 local-chat
 documentation remains scoped to that workflow surface.

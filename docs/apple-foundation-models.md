@@ -61,5 +61,4 @@ Abort requests kill the helper and refuse the response; they cannot reverse
 already-consumed input or guarantee cleanup by every underlying service. The
 API does not expose the exact on-device model ID.
 
-See [verification](verification.md) for real native calls, separately from the
-stand-in process tests used by the portable test suite.
+The portable test suite uses stand-in processes, not real native calls.
