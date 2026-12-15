@@ -34,4 +34,4 @@ File admission now checks the opened object and its before/after identity and me
 
 The static checker covers direct syntactic patterns in the codec's marked region. It is not a general purity proof; aliases, computed calls and unrelated methods with matching names are outside its claimed precision. Passing tests are scoped evidence, not a security certification.
 
-See [Workflow API](workflow-api.md), [File Policy](file-policy.md), [Apple Adapter](apple-foundation-models.md), [Local Models](local-models.md), and [Verification](verification.md) for runnable behavior and its limits. The canonical [roadmap](../roadmap.md) tracks work that remains.
+See [Workflow API](workflow-api.md), [File Policy](file-policy.md), [Apple Adapter](apple-foundation-models.md), and [Local Models](local-models.md) for runnable behavior and its limits. The canonical [roadmap](../roadmap.md) tracks work that remains.

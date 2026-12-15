@@ -268,7 +268,6 @@ usage error with exit 2).
 - Restrict GitHub Actions workflow token permissions to repository contents
   read-only and pin checkout/setup-node to reviewed commit SHAs.
 
-See [the v0.2 verification record](docs/verification-v0.2.md) for the narrow
-verification scope and its limits. This release candidate does not claim full
+This release candidate does not claim full
 platform support, live provider behavior, performance gains, or production
 readiness.
