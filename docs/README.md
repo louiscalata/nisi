@@ -73,10 +73,3 @@ Coverage by version:
 ## Background
 
 Nisi applies a structured process to coding tasks: fixed scope, defined responsibilities, separate review, and bounded repair.
-
-## Earlier material
-
-| Document | Read it when |
-|---|---|
-| [v0.1 README draft](README-draft.md) | You want the README text as it was for v0.1. |
-| [v0.1 editable README manuscript](editor/) | You want the standalone editor for that earlier text. Open `index.html` in a browser. |

@@ -97,7 +97,7 @@ A `# noqa: CODE` always carries a reason: `# noqa: BLE001 - thread boundary, log
 | line-length | 120 |
 | target-version | `py310` |
 | extra rules | `PTH` (pathlib), `EXE` (shebangs) |
-| excluded paths | `docs/editor/build-editor.py`: it is the generated editor's build script and is kept byte-stable. Ruff checks `*.py` and `*.pyi` only, not Python blocks in Markdown. |
+| excluded paths | none. Ruff checks `*.py` and `*.pyi` only, not Python blocks in Markdown. |
 | per-file ignores | Existing findings in the benchmark generators and chart renderers are listed by file in `ruff.toml`. Fixing one removes it from the list. |
 | CI | The `python` job in `.github/workflows/ci.yml` runs `ruff==0.17.4` (`ruff check`, `ruff format --check`) and `benchmarks/harder/check_reproducible.py`. |
 | frozen output | The generators under `benchmarks/harder/` must reproduce `tasks-v1.json` and `tasks-v2.json` byte for byte (pinned in `benchmarks/harder/run.mjs`). Never apply `--unsafe-fixes` to them. |

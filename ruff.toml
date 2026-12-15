@@ -4,13 +4,8 @@
 line-length = 120
 target-version = "py310"
 
-# docs/editor/build-editor.py is excluded from formatting and linting: it is kept byte-stable.
-# Reformat it only when the editor is rebuilt for a new release.
-extend-exclude = ["docs/editor/build-editor.py"]
-# Keep the exclusion when a file is passed by name (editor integrations, pre-commit).
-force-exclude = true
 # Python files only. Ruff 0.17 also formats Python blocks inside Markdown, which would let a local
-# `ruff format .` rewrite dated evidence records under docs/verification.
+# `ruff format .` rewrite Python blocks in the docs.
 include = ["*.py", "*.pyi"]
 
 [format]

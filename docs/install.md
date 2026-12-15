@@ -43,7 +43,7 @@ Follow the [consumption guide](consuming.md) to pin a GitHub release and sync it
 
 ## Run Nisi's own checks
 
-In a source checkout, run `npm ci`, then `npm run check`. `npm run check` and `npm test` need Python 3 on PATH as `python3` for the editor builder tests. The demo does not need them.
+In a source checkout, run `npm ci`, then `npm run check`.
 
 CI runs on Linux, Windows and macOS with Node.js 22 and 24. The [Windows hardware check](verification-v0.3-windows.md) covers one real PC.
 
