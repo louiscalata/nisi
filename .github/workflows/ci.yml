@@ -44,9 +44,6 @@ jobs:
       - name: Installed public CLI package
         env: *node_warnings_as_errors
         run: npm run check:cli-package
-      - name: Editable README consistency
-        env: *node_warnings_as_errors
-        run: node docs/editor/check-editor.mjs ./index-typing-revision.html
 
   python:
     # Python tooling stays in the source checkout.

@@ -43,7 +43,7 @@ In Windows PowerShell, use the same steps with `curl.exe` and the built-in `tar`
 
 The demo uses deterministic callbacks to simulate model drafting and review; it calls no model. It repairs an intentionally incorrect module once, writes a report in a temporary directory, checks it by read-back, and deletes it. `node package/examples/workflow.mjs` runs the same workflow and keeps the report, printing its path. `node package/bin/nisi.mjs --help` lists the other commands.
 
-To work from source instead, run `git clone --branch v0.3.3 --depth 1 https://github.com/louiscalata/nisi.git`, then `node bin/nisi.mjs demo` inside `nisi`. In a source checkout, `npm ci` then `npm run check` runs the structural check and the tests. `npm run check` and `npm test` need Python 3 on PATH as `python3` for the editor builder tests.
+To work from source instead, run `git clone --branch v0.3.3 --depth 1 https://github.com/louiscalata/nisi.git`, then `node bin/nisi.mjs demo` inside `nisi`. In a source checkout, `npm ci` then `npm run check` runs the structural check and the tests.
 
 To use Nisi in another project, [pin and sync a GitHub release](https://github.com/louiscalata/nisi/blob/main/docs/consuming.md).
 

@@ -1,6 +1,3 @@
-docs/README-draft.md text eol=lf
-docs/editor/editor.js text eol=lf
-docs/editor/*.html text eol=lf
 benchmarks/value/** text eol=lf
 benchmarks/harder/** text eol=lf
 tests/harder-benchmark.test.mjs text eol=lf
