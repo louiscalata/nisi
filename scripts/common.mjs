@@ -55,22 +55,6 @@ export async function readJson(path) {
   return JSON.parse(text);
 }
 
-export async function sha256File(path) {
-  return sha256Bytes(await readFile(path));
-}
-
-export function exactKeys(value, expected, label) {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(`${label} must be an object.`);
-  }
-  const observed = Object.keys(value).sort(compareCodePoints);
-  const wanted = [...expected].sort(compareCodePoints);
-  if (canonicalJson(observed) !== canonicalJson(wanted)) {
-    throw new Error(`${label} keys differ: ${canonicalJson({ observed, wanted })}`);
-  }
-  return value;
-}
-
 export function emitDeterministic(value) {
   process.stdout.write(`${canonicalJson(value)}\n`);
 }

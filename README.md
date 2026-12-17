@@ -6,9 +6,7 @@
 
 Nisi runs one coding task through draft, checks, tests, separate review and bounded repair, and returns a report. It does not apply the files.
 
-**Status:** v0.3.3 is the current published release, with the archive, checksums, and vendor-sync manifest. Requires Node.js 22 or newer on macOS, Linux or Windows. Apache-2.0. Nisi is not on npm. [Website](https://fortheloveof.studio/code/nisi/) · [Latest release](https://github.com/louiscalata/nisi/releases/tag/v0.3.3).
-
-See [CONTRIBUTING.md](https://github.com/louiscalata/nisi/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/louiscalata/nisi/blob/main/SECURITY.md), and [LICENSE](https://github.com/louiscalata/nisi/blob/main/LICENSE).
+**Version:** v0.3.3. Requires Node.js 22 or newer on macOS, Linux or Windows. Apache-2.0. [Website](https://fortheloveof.studio/code/nisi/) · [Release archive, checksums and vendor-sync manifest](https://github.com/louiscalata/nisi/releases/tag/v0.3.3).
 
 ## Quick start
 
@@ -49,7 +47,7 @@ To use Nisi in another project, [pin and sync a GitHub release](https://github.c
 
 ## Jev pre- and post-analysis
 
-Jev is TypeSafe's hosted System One model. In v0.3.3, pass `judge: 'typesafe'` to use the built-in client or supply your own judge function. Creating a reviewer sends nothing. With the key set and no judge, `planWithJev` rejects and `createJevReviewer` throws `JEV_JUDGE_REQUIRED`. Each prints one notice to stderr and sends nothing. The harder-task runner requires `--judge typesafe` or a judge module for Jev planning or review. In v0.3.1, the programmatic advisor used the built-in client when the key was set and no judge was supplied.
+Jev is TypeSafe's hosted System One model. Pass `judge: 'typesafe'` to use the built-in client or supply your own judge function. Creating a reviewer sends nothing. With the key set and no judge, `planWithJev` rejects and `createJevReviewer` throws `JEV_JUDGE_REQUIRED`. Each prints one notice to stderr and sends nothing. The harder-task runner requires `--judge typesafe` or a judge module for Jev planning or review.
 
 **Pre-analysis** (`planWithJev`) asks whether the task needs the model to reason (`reason` or `direct`) and whether the task is missing information. The default map gives `direct` tasks `reasoningEffort: 'none'` and 1,024 output tokens, and `reason` tasks 4,096 tokens. That choice is a setting, not evidence that the setting is better.
 
@@ -59,14 +57,7 @@ A historical v0.3.0 single-run result from 2026-11-07, on `qwen3.8-27b`, found t
 
 ## What is in 0.3.3
 
-- Malformed local chat envelopes are rejected as invalid choices.
-- Vendor sync caps archive member count as well as cumulative extracted size.
-- `nisi local-model` accepts `--timeout-ms` and `--reasoning-effort`.
-- Seeded fuzz checks cover canonical JSON, reports, journals and stores.
-- The consent and workflow validation paths include additional boundary checks and hardening.
-
-
-The [changelog](https://github.com/louiscalata/nisi/blob/main/CHANGELOG.md) is the full list. Release notes are in [`docs/release-notes/v0.3.3.md`](https://github.com/louiscalata/nisi/blob/main/docs/release-notes/v0.3.3.md).
+See the [changelog](https://github.com/louiscalata/nisi/blob/main/CHANGELOG.md) for changes and the [v0.3.3 release notes](https://github.com/louiscalata/nisi/blob/main/docs/release-notes/v0.3.3.md) for verification.
 
 ## How it works
 

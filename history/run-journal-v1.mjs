@@ -64,12 +64,12 @@ function copy(x, stack = new Set(), budget = { values: 0, units: 0 }) {
   stack.delete(x); return out;
 }
 
-function C(x) {
-  if (Array.isArray(x)) return '[' + x.map(C).join(',') + ']';
-  if (x && typeof x === 'object') return '{' + Object.keys(x).sort().map(k => JSON.stringify(k)+':'+C(x[k])).join(',') + '}';
+function canonicalJson(x) {
+  if (Array.isArray(x)) return '[' + x.map(canonicalJson).join(',') + ']';
+  if (x && typeof x === 'object') return '{' + Object.keys(x).sort().map(k => JSON.stringify(k)+':'+canonicalJson(x[k])).join(',') + '}';
   return JSON.stringify(x);
 }
-function H(x) { return createHash('sha256').update(x).digest('hex'); }
+function sha256(x) { return createHash('sha256').update(x).digest('hex'); }
 function freeze(x, seen = new Set()) {
   if (x && typeof x === 'object' && !seen.has(x)) { seen.add(x); for (const v of Object.values(x)) freeze(v, seen); Object.freeze(x); }
   return x;
@@ -148,7 +148,7 @@ function redact(e, paths, budget) {
   }
   return changed;
 }
-const fingerprint = e => H('nisi-run-journal/input/v1\n'+C(e));
+const fingerprint = e => sha256('nisi-run-journal/input/v1\n'+canonicalJson(e));
 const retryKey = e => e.retryOf+'\0'+e.attempt;
 function expired(r, now) { return now >= r.entry.createdAt + r.entry.ttlMs; }
 
@@ -225,17 +225,17 @@ function build(config, watermark = 0, initial = [], sealed = false) {
     if (sealed) throw err('SEALED');
     time(now); prune(now);
     const header={type:'header',schema:'nisi-run-journal-v1',config:{projectId:config.projectId,maxEntries:config.maxEntries,heartbeatTtlMs:config.heartbeatTtlMs,redactPaths:config.redactPaths.slice()},now:mark};
-    const serializedHeader = C(header);
-    let prev = H('nisi-run-journal/header/v1\n' + serializedHeader);
+    const serializedHeader = canonicalJson(header);
+    let prev = sha256('nisi-run-journal/header/v1\n' + serializedHeader);
     const lines = [serializedHeader];
-    records.forEach((r,i)=>{ const record={entry:r.entry,fingerprint:r.fingerprint,retained:r.retained}, env={type:'entry',seq:i+1,previousHash:prev,record,hash:H('nisi-run-journal/record/v1\n'+C({seq:i+1,previousHash:prev,record}))}; lines.push(C(env)); prev=env.hash; });
-    lines.push(C({type:'footer',count:records.length,lastHash:prev})); return lines.join('\n')+'\n';
+    records.forEach((r,i)=>{ const record={entry:r.entry,fingerprint:r.fingerprint,retained:r.retained}, env={type:'entry',seq:i+1,previousHash:prev,record,hash:sha256('nisi-run-journal/record/v1\n'+canonicalJson({seq:i+1,previousHash:prev,record}))}; lines.push(canonicalJson(env)); prev=env.hash; });
+    lines.push(canonicalJson({type:'footer',count:records.length,lastHash:prev})); return lines.join('\n')+'\n';
   };
-  return {api:freeze({append,list,retain,serialize}), records, byId, revoked, active, retries, get watermark(){return mark;}};
+  return {api:freeze({append,list,retain,serialize}), records, byId, revoked, active, retries};
 }
 
 function parseLine(raw) {
-  try { const v=JSON.parse(raw); return C(v)===raw ? v : null; } catch (_) { return null; }
+  try { const v=JSON.parse(raw); return canonicalJson(v)===raw ? v : null; } catch (_) { return null; }
 }
 function report(status, ids, line, reason) { return freeze({status,recoveredIds:ids,rejectedLine:line,reason,authorizing:false}); }
 
@@ -243,12 +243,14 @@ export function createRunJournal(input) { const c=configOf(input), b=build(c); r
 
 function reopenData(serialized, expected) {
   if (typeof serialized !== 'string' || !serialized.includes('\n')) return {journal:null,report:report('INVALID',[],1,'HEADER')};
-  const trailing=!serialized.endsWith('\n'); let ls=serialized.split('\n'); let tail=null; if (trailing) tail=ls.pop(); else ls.pop();
+  const trailing = !serialized.endsWith('\n');
+  const ls = serialized.split('\n');
+  ls.pop(); // Drop the empty terminator or the incomplete final line.
   const h=parseLine(ls[0]);
   if (!h || !exact(h,['type','schema','config','now']) || h.type!=='header' || h.schema!=='nisi-run-journal-v1' || !safe(h.now)) return {journal:null,report:report('INVALID',[],1,'HEADER')};
   let c; try { c=configOf(h.config); } catch (_) { return {journal:null,report:report('INVALID',[],1,'HEADER')}; }
   if (expected) { const problem=expectationProblem(c,h.now,expected); if (problem) return {journal:null,report:report('INVALID',[],1,problem)}; }
-  const b=build(c,h.now), ids=[]; let prev=H('nisi-run-journal/header/v1\n'+C(h)), footer=false, bad=null, retained=0, legacy=null;
+  const b=build(c,h.now), ids=[]; let prev=sha256('nisi-run-journal/header/v1\n'+canonicalJson(h)), footer=false, bad=null, retained=0, legacy=null;
   const failAt=(line,reason='RECORD',status='INVALID')=>{bad={line,reason,status};};
   for(let n=1;n<ls.length&&!bad;n++) {
     const v=parseLine(ls[n]); if (!v) { failAt(n+1); break; }
@@ -258,7 +260,7 @@ function reopenData(serialized, expected) {
       break;
     }
     if (!exact(v,['type','seq','previousHash','record','hash']) || v.type!=='entry' || v.seq!==n || v.previousHash!==prev || typeof v.hash!=='string' || !/^[0-9a-f]{64}$/.test(v.hash) ||
-        H('nisi-run-journal/record/v1\n'+C({seq:v.seq,previousHash:v.previousHash,record:v.record}))!==v.hash || !exact(v.record,RECORD_KEYS) || typeof v.record.fingerprint!=='string' || !/^[0-9a-f]{64}$/.test(v.record.fingerprint) || typeof v.record.retained!=='boolean') { failAt(n+1); break; }
+        sha256('nisi-run-journal/record/v1\n'+canonicalJson({seq:v.seq,previousHash:v.previousHash,record:v.record}))!==v.hash || !exact(v.record,RECORD_KEYS) || typeof v.record.fingerprint!=='string' || !/^[0-9a-f]{64}$/.test(v.record.fingerprint) || typeof v.record.retained!=='boolean') { failAt(n+1); break; }
     let e; try { e=entryOf(v.record.entry,h.now); } catch (_) { failAt(n+1); break; }
     if (ids.length>=MAX_RECORDS || e.projectId!==c.projectId || b.byId.has(e.id) || (!v.record.retained && e.payload!==null)) { failAt(n+1); break; }
     // A writer before 4fc09e7 cleared a retired payload and left the old fingerprint.

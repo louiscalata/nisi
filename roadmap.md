@@ -27,8 +27,9 @@ terms alongside each role. Louis owns the editorial voice and release decisions.
   [benchmarks/value/README.md](benchmarks/value/README.md).
 - [ ] Broader model/server compatibility and real project workflow evaluation.
   Validate additional providers and native platforms in their actual hosts.
-- [ ] Native Windows validation and a supported-platform matrix. Windows CI runs
-  on one self-hosted PC; that is not a supported-platform matrix.
+- [ ] Native Windows validation and a supported-platform matrix. Windows CI uses
+  the self-hosted PC on pushes to `main` and GitHub-hosted runners on pull requests
+  and manual runs; CI coverage alone does not establish a supported-platform matrix.
 - [ ] Host-specific integration for applying candidates, actual independent
   author/reviewer isolation and durable production report storage.
 - [ ] npm registry publication, if requested. `npm run check:cli-package` runs in

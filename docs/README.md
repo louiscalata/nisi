@@ -1,6 +1,6 @@
 # Documentation index
 
-Start with the [project README](../README.md) for what Nisi is and how to run the demo. This page lists every document in `docs/`, the project files and the repository layout, and says when to read each.
+Start with the [project README](../README.md) to run the demo. Use this index to find guides, verification records and project files.
 
 ## Use Nisi
 
@@ -44,6 +44,8 @@ Each record is scoped to the version it names. The Windows check is one machine 
 |---|---|
 | [v0.3.0 Windows hardware check](verification-v0.3-windows.md) | You want to know how the CLI and journal store behaved on one real Windows PC. |
 | [v0.3.1 release preparation](release-notes/v0.3.1.md) | You want the preparation notes for the published v0.3.1 release. |
+| [v0.3.2 release preparation](release-notes/v0.3.2.md) | You want the journal-anchor and remote-judge verification record. |
+| [v0.3.3 release preparation](release-notes/v0.3.3.md) | You want the CLI, validation and archive-limit verification record. |
 | [v0.3.1 Jev post-analysis](jev/post-v0.3.1.md) | You want the record marking the Jev post-analysis as `NOT_RUN`. |
 | [Review records](reviews/) | You want the written reviews of earlier pushes and of the main branch. |
 
@@ -52,7 +54,7 @@ Coverage by version:
 - **v0.2.1:** changed the journal, store, file access policy and CLI. Covered by tests only.
 - **v0.3.0:** adds `reasoningEffort`, the Jev advisor and one CLI error-code entry. Covered by `tests/jev-advisor.test.mjs`, `tests/local-chat.test.mjs` and `tests/harder-benchmark.test.mjs`, plus the [Windows hardware check](verification-v0.3-windows.md) on one PC. That check did not include a live model task.
 - **v0.3.1:** adds the Jev client, harder-task set v2, the local-chat transport timeout fix, and `nisi validate`. Covered by tests and Linux/Windows CI on Node.js 22 and 24, with publication checks in the [release notes](https://github.com/louiscalata/nisi/releases/tag/v0.3.1). No local-model end-to-end run or repeated Windows hardware check was performed. Jev was not called during [source preparation](jev/pre-v0.3.1.md).
-- **v0.3.2:** adds the host-held journal anchor, harder journal reads, an opt-in remote judge, and the `https` Jev client. Covered by tests and Linux/Windows CI on Node.js 22 and 24, and by a Mac `npm run check` after the test-only fixture fix in PR #70. Hosted CI has no macOS job. No local-model end-to-end run or repeated Windows hardware check was performed. The harder-task re-measure is [recorded as `NOT_RUN`](reviews/2026-11-10-live-model-remeasure.md). See the [v0.3.2 notes](release-notes/v0.3.2.md).
+- **v0.3.2:** adds the host-held journal anchor, harder journal reads, an opt-in remote judge, and the `https` Jev client. Covered by tests and Linux/Windows CI on Node.js 22 and 24, and by a Mac `npm run check` after the test-only fixture fix in PR #70. Hosted CI for that release had no macOS job. No local-model end-to-end run or repeated Windows hardware check was performed. The harder-task re-measure is [recorded as `NOT_RUN`](reviews/2026-11-10-live-model-remeasure.md). See the [v0.3.2 notes](release-notes/v0.3.2.md).
 
 - **v0.3.3:** includes the malformed local-chat envelope fix, vendor-sync archive limits, local-model CLI flags, and validation hardening. It is published on GitHub Releases with the tarball, checksums, and manifest. See [release notes](release-notes/v0.3.3.md) for the preparation checks and their limits. No local-model end-to-end run or harder-task re-measure was performed.
 
@@ -69,7 +71,3 @@ Coverage by version:
 | `scripts/`, `tools/`, `probes/` | Check and benchmark scripts; Swift probes for the Apple helper (not in the package archive) |
 | `docs/` | Guides, verification records and reviews |
 | Root files | `package.json`, `CHANGELOG.md`, `roadmap.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE`, `.github/` (CI) |
-
-## Background
-
-Nisi applies a structured process to coding tasks: fixed scope, defined responsibilities, separate review, and bounded repair.
