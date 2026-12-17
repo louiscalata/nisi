@@ -38,7 +38,9 @@ tools, excluded from the packaged runtime's file list.
 The handwritten scheduler shares Nisi task/candidate validation and hashing. It
 provides a competent scheduling comparison, not a fully independent competing
 library. The one-shot arm differs in repair budget, so better recovery is not
-attributed uniquely to Nisi. Development time saved requires a separate integration study.
+attributed uniquely to Nisi. A tie identifies workflow controls a host can reuse
+instead of maintaining its own implementation. Development time saved requires
+a separate integration study.
 
 The [local pilot result and raw rows](results/README.md) show the difference
 between a direct draft and a checked repair path under one configuration. The

@@ -5,7 +5,6 @@ Ruff is the formatter and linter for Nisi's Python scripts, pinned in CI and con
 
 ## Formatting
 - `ruff format` owns layout. Do not hand-wrap against it.
-- Line length: 120.
 - Double quotes. Four-space indentation. Magic trailing comma respected.
 - One statement per line. No `;`, no `if x: y` on one line, no assigned lambdas outside tests.
 - Strings whose bytes are hashed, pinned or shown to users as consent text are never reflowed by hand.
@@ -96,7 +95,6 @@ A `# noqa: CODE` always carries a reason: `# noqa: BLE001 - thread boundary, log
 | config file | `ruff.toml` at the repository root (Nisi is a Node.js package; no Python ships in it) |
 | line-length | 120 |
 | target-version | `py310` |
-| extra rules | `PTH` (pathlib), `EXE` (shebangs) |
 | excluded paths | none. Ruff checks `*.py` and `*.pyi` only, not Python blocks in Markdown. |
 | per-file ignores | Existing findings in the benchmark generators and chart renderers are listed by file in `ruff.toml`. Fixing one removes it from the list. |
 | CI | The `python` job in `.github/workflows/ci.yml` runs `ruff==0.17.4` (`ruff check`, `ruff format --check`), frozen task reproducibility, generator and offline vendor-sync tests, and the footprint chart check. |

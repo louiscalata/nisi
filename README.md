@@ -55,10 +55,6 @@ Jev is TypeSafe's hosted System One model. Pass `judge: 'typesafe'` to use the b
 
 A historical v0.3.0 single-run result from 2026-11-07, on `qwen3.8-27b`, found that the Jev plan matched the adapter defaults (14 of 16) and showed no demonstrated gain in accuracy or speed. On 31 labeled answers from those runs, Jev's ranking was too weak to gate a run (AUC 0.78). That is not a current measurement. The raw files and caveats are in [Local models and Jev](https://github.com/louiscalata/nisi/blob/main/docs/local-models.md#jev-pre--and-post-analysis-optional).
 
-## What is in 0.3.3
-
-See the [changelog](https://github.com/louiscalata/nisi/blob/main/CHANGELOG.md) for changes and the [v0.3.3 release notes](https://github.com/louiscalata/nisi/blob/main/docs/release-notes/v0.3.3.md) for verification.
-
 ## How it works
 
 An **adapter** is a callback object you supply that connects one role to your tool or model. A **candidate** is a snapshot of the changed file names and their complete contents, not a patch. Nisi validates everything an adapter returns.

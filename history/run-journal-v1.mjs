@@ -244,42 +244,42 @@ export function createRunJournal(input) { const c=configOf(input), b=build(c); r
 function reopenData(serialized, expected) {
   if (typeof serialized !== 'string' || !serialized.includes('\n')) return {journal:null,report:report('INVALID',[],1,'HEADER')};
   const trailing = !serialized.endsWith('\n');
-  const ls = serialized.split('\n');
-  ls.pop(); // Drop the empty terminator or the incomplete final line.
-  const h=parseLine(ls[0]);
-  if (!h || !exact(h,['type','schema','config','now']) || h.type!=='header' || h.schema!=='nisi-run-journal-v1' || !safe(h.now)) return {journal:null,report:report('INVALID',[],1,'HEADER')};
-  let c; try { c=configOf(h.config); } catch (_) { return {journal:null,report:report('INVALID',[],1,'HEADER')}; }
-  if (expected) { const problem=expectationProblem(c,h.now,expected); if (problem) return {journal:null,report:report('INVALID',[],1,problem)}; }
-  const b=build(c,h.now), ids=[]; let prev=sha256('nisi-run-journal/header/v1\n'+canonicalJson(h)), footer=false, bad=null, retained=0, legacy=null;
+  const lines = serialized.split('\n');
+  lines.pop(); // Drop the empty terminator or the incomplete final line.
+  const header=parseLine(lines[0]);
+  if (!header || !exact(header,['type','schema','config','now']) || header.type!=='header' || header.schema!=='nisi-run-journal-v1' || !safe(header.now)) return {journal:null,report:report('INVALID',[],1,'HEADER')};
+  let config; try { config=configOf(header.config); } catch (_) { return {journal:null,report:report('INVALID',[],1,'HEADER')}; }
+  if (expected) { const problem=expectationProblem(config,header.now,expected); if (problem) return {journal:null,report:report('INVALID',[],1,problem)}; }
+  const journalState=build(config,header.now), ids=[]; let prev=sha256('nisi-run-journal/header/v1\n'+canonicalJson(header)), footer=false, bad=null, retained=0, legacy=null;
   const failAt=(line,reason='RECORD',status='INVALID')=>{bad={line,reason,status};};
-  for(let n=1;n<ls.length&&!bad;n++) {
-    const v=parseLine(ls[n]); if (!v) { failAt(n+1); break; }
-    if (v.type==='footer') {
-      if (!exact(v,['type','count','lastHash']) || !Number.isSafeInteger(v.count) || v.count!==ids.length || v.lastHash!==prev) failAt(n+1,'FOOTER'); else footer=true;
-      if (footer && (n+1<ls.length || trailing)) failAt(n+1<ls.length ? n+2 : ls.length+1,'TRAILING_DATA');
+  for(let n=1;n<lines.length&&!bad;n++) {
+    const envelope=parseLine(lines[n]); if (!envelope) { failAt(n+1); break; }
+    if (envelope.type==='footer') {
+      if (!exact(envelope,['type','count','lastHash']) || !Number.isSafeInteger(envelope.count) || envelope.count!==ids.length || envelope.lastHash!==prev) failAt(n+1,'FOOTER'); else footer=true;
+      if (footer && (n+1<lines.length || trailing)) failAt(n+1<lines.length ? n+2 : lines.length+1,'TRAILING_DATA');
       break;
     }
-    if (!exact(v,['type','seq','previousHash','record','hash']) || v.type!=='entry' || v.seq!==n || v.previousHash!==prev || typeof v.hash!=='string' || !/^[0-9a-f]{64}$/.test(v.hash) ||
-        sha256('nisi-run-journal/record/v1\n'+canonicalJson({seq:v.seq,previousHash:v.previousHash,record:v.record}))!==v.hash || !exact(v.record,RECORD_KEYS) || typeof v.record.fingerprint!=='string' || !/^[0-9a-f]{64}$/.test(v.record.fingerprint) || typeof v.record.retained!=='boolean') { failAt(n+1); break; }
-    let e; try { e=entryOf(v.record.entry,h.now); } catch (_) { failAt(n+1); break; }
-    if (ids.length>=MAX_RECORDS || e.projectId!==c.projectId || b.byId.has(e.id) || (!v.record.retained && e.payload!==null)) { failAt(n+1); break; }
+    if (!exact(envelope,['type','seq','previousHash','record','hash']) || envelope.type!=='entry' || envelope.seq!==n || envelope.previousHash!==prev || typeof envelope.hash!=='string' || !/^[0-9a-f]{64}$/.test(envelope.hash) ||
+        sha256('nisi-run-journal/record/v1\n'+canonicalJson({seq:envelope.seq,previousHash:envelope.previousHash,record:envelope.record}))!==envelope.hash || !exact(envelope.record,RECORD_KEYS) || typeof envelope.record.fingerprint!=='string' || !/^[0-9a-f]{64}$/.test(envelope.record.fingerprint) || typeof envelope.record.retained!=='boolean') { failAt(n+1); break; }
+    let entry; try { entry=entryOf(envelope.record.entry,header.now); } catch (_) { failAt(n+1); break; }
+    if (ids.length>=MAX_RECORDS || entry.projectId!==config.projectId || journalState.byId.has(entry.id) || (!envelope.record.retained && entry.payload!==null)) { failAt(n+1); break; }
     // A writer before 4fc09e7 cleared a retired payload and left the old fingerprint.
     // The record hash still matches. That file stays unauthorized. A retained-row
     // mismatch, or any other failure in the same file, stays a generic RECORD.
-    if (v.record.fingerprint!==fingerprint(e)) {
-      if (v.record.retained) { failAt(n+1); break; }
+    if (envelope.record.fingerprint!==fingerprint(entry)) {
+      if (envelope.record.retained) { failAt(n+1); break; }
       if (!legacy) legacy={line:n+1,prefix:ids.length};
     }
-    if (v.record.retained) {
-      if (redact(e,c._paths) || expired({entry:e},h.now)) { failAt(n+1); break; }
-      retained++; if(retained>c.maxEntries){failAt(n+1);break;} }
-    if (referenceProblem(e, b.byId, b.retries, b.revoked, h.now) !== null) { failAt(n+1); break; }
-    const r={entry:e,fingerprint:v.record.fingerprint,retained:v.record.retained,historical:true}; b.records.push(r); b.byId.set(e.id,r); if(r.retained)b.active.set(e.id,r); if(e.retryOf!==null)b.retries.add(retryKey(e)); if(e.revokes!==null)b.revoked.add(e.revokes); prev=v.hash; ids.push(e.id);
+    if (envelope.record.retained) {
+      if (redact(entry,config._paths) || expired({entry:entry},header.now)) { failAt(n+1); break; }
+      retained++; if(retained>config.maxEntries){failAt(n+1);break;} }
+    if (referenceProblem(entry, journalState.byId, journalState.retries, journalState.revoked, header.now) !== null) { failAt(n+1); break; }
+    const record={entry:entry,fingerprint:envelope.record.fingerprint,retained:envelope.record.retained,historical:true}; journalState.records.push(record); journalState.byId.set(entry.id,record); if(record.retained)journalState.active.set(entry.id,record); if(entry.retryOf!==null)journalState.retries.add(retryKey(entry)); if(entry.revokes!==null)journalState.revoked.add(entry.revokes); prev=envelope.hash; ids.push(entry.id);
   }
-  if (!bad && !footer) bad={line:ls.length+1,reason:trailing?'TRUNCATED':'MISSING_FOOTER',status:'INCOMPLETE'};
-  if (bad) { const sealed=build(c,h.now,b.records,true); return {journal:sealed.api,report:report(bad.status,ids,bad.line,bad.reason)}; }
-  if (legacy) { const prefix=b.records.slice(0,legacy.prefix), sealed=build(c,h.now,prefix,true); return {journal:sealed.api,report:report('INVALID',ids.slice(0,legacy.prefix),legacy.line,'LEGACY_UNRETAINED_FINGERPRINT')}; }
-  return {journal:b.api,report:report('COMPLETE',ids,null,null)};
+  if (!bad && !footer) bad={line:lines.length+1,reason:trailing?'TRUNCATED':'MISSING_FOOTER',status:'INCOMPLETE'};
+  if (bad) { const sealed=build(config,header.now,journalState.records,true); return {journal:sealed.api,report:report(bad.status,ids,bad.line,bad.reason)}; }
+  if (legacy) { const prefix=journalState.records.slice(0,legacy.prefix), sealed=build(config,header.now,prefix,true); return {journal:sealed.api,report:report('INVALID',ids.slice(0,legacy.prefix),legacy.line,'LEGACY_UNRETAINED_FINGERPRINT')}; }
+  return {journal:journalState.api,report:report('COMPLETE',ids,null,null)};
 }
 
 // expectations, when given, is {projectId, redactPaths, maxNow}. A header that differs
