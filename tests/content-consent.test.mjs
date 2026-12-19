@@ -11,49 +11,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { canonicalizeJSONV1 } from '../canonical/canonical-json-v1.mjs';
+import { bytesOf, consent, declaration, makeConsent, sha, temporaryRoots, write } from './helpers/content-fixtures.mjs';
 import { createContentConsent, CONTENT_CONSENT_LIMITS, ALLOWED_CONTENT_KINDS } from '../gate/content-consent.mjs';
 
-const sha = b => createHash('sha256').update(b).digest('hex');
-// Every temp folder a test makes is removed after the file finishes, so a run
-// does not leave dozens of directories behind (observed on Windows and macOS).
-const created = [];
-const track = dir => { created.push(dir); return dir; };
-test.after(() => { for (const dir of created) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ } } });
-const tempRoot = () => track(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'consent-'))));
-
-function declaration(scopeRoot, overrides = {}) {
-  return {
-    kind: 'nisi-content-consent-v1', schemaVersion: 1, generation: 1,
-    grantId: 'test.grant', consentClass: 'WRITTEN_DECLARATION',
-    scopeRoot, allowedKinds: ['json', 'text'], maxContentBytes: 4096,
-    maxAdvisoryChars: 256, lifetimeMs: 60000,
-    destination: 'ON_DEVICE_APPLE_FOUNDATION_MODELS_ONLY',
-    networkEgress: false, contentPersisted: false, transcriptPersisted: false,
-    ...overrides,
-  };
-}
-
-const bytesOf = value =>
-  Buffer.from(canonicalizeJSONV1(Buffer.from(JSON.stringify(value), 'utf8')).canonical, 'utf8');
-
-function make(scopeRoot, overrides, clock = () => Date.now()) {
-  return createContentConsent(bytesOf(declaration(scopeRoot, overrides)), { clock });
-}
+const { tempRoot, track } = temporaryRoots('consent-');
 
 function grantOf(scopeRoot, overrides, clock) {
-  const made = make(scopeRoot, overrides, clock);
-  assert.equal(made.ok, true, made.code);
-  return made.grant;
-}
-
-function write(root, name, contents) {
-  const file = path.join(root, name);
-  fs.writeFileSync(file, contents);
-  return file;
+  return consent(scopeRoot, overrides, clock).grant;
 }
 
 test('a grant must be presented as canonical bytes', () => {
@@ -98,13 +64,13 @@ test('a grant is refused unless every declared boundary is the boundary', () => 
     { kind: 'nisi-content-consent-v2' },
   ];
   for (const override of refusals) {
-    const made = make(root, override);
+    const made = makeConsent(root, override);
     assert.equal(made.ok, false, JSON.stringify(override));
     assert.equal(made.code, 'CONSENT_DECLARATION_REFUSED', JSON.stringify(override));
   }
-  const atPathLimit = make(`/${'a'.repeat(1023)}`);
+  const atPathLimit = makeConsent(`/${'a'.repeat(1023)}`);
   assert.equal(atPathLimit.ok, true, 'a scope root of exactly 1024 characters is accepted');
-  assert.equal(make(`/${'a'.repeat(1024)}`).code, 'CONSENT_DECLARATION_REFUSED',
+  assert.equal(makeConsent(`/${'a'.repeat(1024)}`).code, 'CONSENT_DECLARATION_REFUSED',
     'a scope root longer than 1024 characters is refused');
   // a missing key and an unexpected key are both refusals
   const short = { ...declaration(root) }; delete short.lifetimeMs;
@@ -258,7 +224,7 @@ test('revocation is immediate and terminal', () => {
 
 test('a grant reports what it is and claims nothing more', () => {
   const root = tempRoot();
-  const made = make(root);
+  const made = makeConsent(root);
   const status = made.grant.status();
   assert.equal(status.consentClass, 'WRITTEN_DECLARATION');
   assert.equal(status.destination, 'ON_DEVICE_APPLE_FOUNDATION_MODELS_ONLY');
@@ -270,8 +236,8 @@ test('a grant reports what it is and claims nothing more', () => {
     assert.equal(made[flag], false, flag);
   }
   // two identical declarations digest identically; one changed field does not
-  assert.equal(make(root).consentDigest, made.consentDigest);
-  assert.notEqual(make(root, { maxContentBytes: 4095 }).consentDigest, made.consentDigest);
+  assert.equal(makeConsent(root).consentDigest, made.consentDigest);
+  assert.notEqual(makeConsent(root, { maxContentBytes: 4095 }).consentDigest, made.consentDigest);
 });
 
 test('the declared limits are the module constants, not per-call opinions', () => {

@@ -8,24 +8,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import * as store from '../history/run-journal-store-v1.mjs';
+import { hash, storeJournal } from './helpers/journal-fixtures.mjs';
 
 const read = store.readSerializedJournal;
 const MAX_READ_BYTES = 64 * 1024 * 1024;
 
-const hash = value => createHash('sha256').update(value).digest('hex');
-const canonical = value => Array.isArray(value) ? '[' + value.map(canonical).join(',') + ']'
-  : value && typeof value === 'object' ? '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}'
-    : JSON.stringify(value);
-
-function journal() {
-  const header = { type: 'header', schema: 'nisi-run-journal-v1', config: { projectId: 'store', maxEntries: 10, heartbeatTtlMs: 100, redactPaths: [] }, now: 10 };
-  const lines = [canonical(header)];
-  const previousHash = hash('nisi-run-journal/header/v1\n' + lines[0]);
-  lines.push(canonical({ type: 'footer', count: 0, lastHash: previousHash }));
-  return lines.join('\n') + '\n';
-}
+const emptyJournal = storeJournal(null, 0);
 
 function workdir(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nisi-store-read-'));
@@ -55,12 +44,12 @@ function spy(overrides = {}) {
 
 test('a successful read is unchanged: same bytes, digest and fields', t => {
   const file = path.join(workdir(t), 'journal.jsonl');
-  fs.writeFileSync(file, journal());
+  fs.writeFileSync(file, emptyJournal);
   const result = read({ path: file, fs });
   assert.equal(result.status, 'READ');
-  assert.equal(result.serialized, journal());
-  assert.equal(result.sha256, hash(Buffer.from(journal())));
-  assert.equal(result.bytes, Buffer.byteLength(journal()));
+  assert.equal(result.serialized, emptyJournal);
+  assert.equal(result.sha256, hash(Buffer.from(emptyJournal)));
+  assert.equal(result.bytes, Buffer.byteLength(emptyJournal));
   assert.equal(result.verified, true);
   assert.equal(result.durable, false);
   assert.equal(result.committed, false);
@@ -80,7 +69,7 @@ test('the default limit is 64 MiB and a larger sparse file is refused without be
 
 test('a file of exactly maxBytes is read and one byte over is refused', t => {
   const file = path.join(workdir(t), 'journal.jsonl');
-  const text = journal();
+  const text = emptyJournal;
   const size = Buffer.byteLength(text);
   fs.writeFileSync(file, text);
   const exact = read({ path: file, fs, maxBytes: size });
@@ -100,7 +89,7 @@ test('the limit is checked against the open descriptor, not only the lstat size'
   const small = path.join(dir, 'small.txt');
   const file = path.join(dir, 'journal.jsonl');
   fs.writeFileSync(small, 'x');
-  fs.writeFileSync(file, journal());
+  fs.writeFileSync(file, emptyJournal);
   const { fs: spied, calls } = spy({ lstatSync: target => fs.lstatSync(target === file ? small : target) });
   refused(read({ path: file, fs: spied, maxBytes: 8 }), 'FILE_TOO_LARGE');
   assert.equal(calls.filter(call => call.name === 'readSync').length, 0);
@@ -108,17 +97,17 @@ test('the limit is checked against the open descriptor, not only the lstat size'
 
 test('short reads are assembled in order', t => {
   const file = path.join(workdir(t), 'journal.jsonl');
-  fs.writeFileSync(file, journal());
+  fs.writeFileSync(file, emptyJournal);
   const { fs: spied, calls } = spy({ readSync: (fd, buffer, offset, length, position) => fs.readSync(fd, buffer, offset, Math.min(length, 7), position) });
   const result = read({ path: file, fs: spied });
   assert.equal(result.status, 'READ');
-  assert.equal(result.serialized, journal());
+  assert.equal(result.serialized, emptyJournal);
   assert.ok(calls.filter(call => call.name === 'readSync').length > 3);
 });
 
 test('a file that grows during the read is refused, and the read asks for at most size + 1 bytes', t => {
   const file = path.join(workdir(t), 'journal.jsonl');
-  const text = journal();
+  const text = emptyJournal;
   fs.writeFileSync(file, text);
   const { fs: spied, calls } = spy({
     fstatSync: fd => { const stat = fs.fstatSync(fd); return { isFile: () => stat.isFile(), size: stat.size - 3 }; },
@@ -139,7 +128,7 @@ test('a symlink to a valid journal is refused and the target is never opened', t
   const dir = workdir(t);
   const target = path.join(dir, 'real.jsonl');
   const link = path.join(dir, 'link.jsonl');
-  fs.writeFileSync(target, journal());
+  fs.writeFileSync(target, emptyJournal);
   try { fs.symlinkSync(target, link); } catch { t.skip('symlinks are not available'); return; }
   const { fs: spied, calls } = spy();
   refused(read({ path: link, fs: spied }), 'SYMLINK');
@@ -159,7 +148,7 @@ test('a link swapped in after the lstat check is refused by the open', t => {
   const dir = workdir(t);
   const target = path.join(dir, 'real.jsonl');
   const link = path.join(dir, 'link.jsonl');
-  fs.writeFileSync(target, journal());
+  fs.writeFileSync(target, emptyJournal);
   fs.symlinkSync(target, link);
   const { fs: spied } = spy({ lstatSync: () => fs.lstatSync(target) });
   refused(read({ path: link, fs: spied }), 'SYMLINK');
@@ -168,7 +157,7 @@ test('a link swapped in after the lstat check is refused by the open', t => {
 test('the open uses O_NOFOLLOW and O_NONBLOCK and every descriptor is closed', t => {
   if (process.platform === 'win32') { t.skip('Windows opens with r'); return; }
   const file = path.join(workdir(t), 'journal.jsonl');
-  fs.writeFileSync(file, journal());
+  fs.writeFileSync(file, emptyJournal);
   const { fs: spied, calls } = spy();
   assert.equal(read({ path: file, fs: spied }).status, 'READ');
   const open = calls.find(call => call.name === 'openSync');
@@ -230,7 +219,7 @@ test('a FIFO is refused at once, with or without a stale lstat', t => {
 
 test('descriptor failures map to reasons and never carry error messages', t => {
   const file = path.join(workdir(t), 'journal.jsonl');
-  fs.writeFileSync(file, journal());
+  fs.writeFileSync(file, emptyJournal);
   const failing = code => spy({ openSync: () => { throw Object.assign(new Error('secret-path-in-message'), { code }); } });
   refused(read({ path: file, fs: failing('EACCES').fs }), 'READ_FAILED');
   refused(read({ path: file, fs: failing('ELOOP').fs }), 'SYMLINK');
@@ -242,17 +231,17 @@ test('descriptor failures map to reasons and never carry error messages', t => {
 
 test('an invalid maxBytes is refused as INVALID_INPUT', t => {
   const file = path.join(workdir(t), 'journal.jsonl');
-  fs.writeFileSync(file, journal());
+  fs.writeFileSync(file, emptyJournal);
   for (const maxBytes of [-1, NaN, '100', null, {}]) refused(read({ path: file, fs, maxBytes }), 'INVALID_INPUT');
   assert.equal(read({ path: file, fs, maxBytes: Infinity }).status, 'READ');
 });
 
 test('an fs with only readFileSync reads as before and applies maxBytes only when given', t => {
-  const bytes = Buffer.from(journal());
+  const bytes = Buffer.from(emptyJournal);
   const minimal = { readFileSync: () => bytes };
   const free = read({ path: 'x', fs: minimal });
   assert.equal(free.status, 'READ');
-  assert.equal(free.serialized, journal());
+  assert.equal(free.serialized, emptyJournal);
   assert.equal(read({ path: 'x', fs: minimal, maxBytes: bytes.length }).status, 'READ');
   const over = read({ path: 'x', fs: minimal, maxBytes: bytes.length - 1 });
   refused(over, 'FILE_TOO_LARGE');
@@ -260,7 +249,7 @@ test('an fs with only readFileSync reads as before and applies maxBytes only whe
 });
 
 test('a readFileSync fallback returning a valid journal string is INVALID_JOURNAL', () => {
-  assert.deepEqual(read({ path: 'journal.jsonl', fs: { readFileSync: () => journal() } }), {
+  assert.deepEqual(read({ path: 'journal.jsonl', fs: { readFileSync: () => emptyJournal } }), {
     durable: false,
     committed: false,
     fsync: { file: false, directory: false },
@@ -273,7 +262,7 @@ test('a readFileSync fallback returning a valid journal string is INVALID_JOURNA
 // Model large sparse files without allocating or reading gigabytes. The count
 // coercion matches Node's readSync length conversion; the first read is short.
 test('large reads never wrap a request length or accept only a valid prefix', async t => {
-  const prefix = Buffer.from(journal());
+  const prefix = Buffer.from(emptyJournal);
   for (const size of [2 ** 31 - 1, 2 ** 31, 2 ** 32 - 1, 2 ** 32, 2 ** 32 + prefix.length - 1, 2 ** 33 + prefix.length - 1]) {
     for (const maxBytes of [size, Infinity]) await t.test(`size ${size}, limit ${maxBytes}`, t => {
       const requests = [];
@@ -326,7 +315,7 @@ test('large reads never wrap a request length or accept only a valid prefix', as
 test('shrinking during the read refuses even a complete valid prefix', async t => {
   for (const suffix of ['x', 'unread trailing bytes']) await t.test(suffix, t => {
     const file = path.join(workdir(t), 'journal.jsonl');
-    const text = journal();
+    const text = emptyJournal;
     fs.writeFileSync(file, text + suffix);
     const { fs: spied, calls } = spy({
       fstatSync(fd) {
@@ -348,9 +337,9 @@ test('shrinking during the read refuses even a complete valid prefix', async t =
 });
 
 test('shrinking to an empty or incomplete journal is FILE_CHANGED', async t => {
-  for (const size of [0, 1, Buffer.byteLength(journal()) - 1]) await t.test(`size ${size}`, t => {
+  for (const size of [0, 1, Buffer.byteLength(emptyJournal) - 1]) await t.test(`size ${size}`, t => {
     const file = path.join(workdir(t), 'journal.jsonl');
-    fs.writeFileSync(file, journal());
+    fs.writeFileSync(file, emptyJournal);
     const { fs: spied } = spy({
       fstatSync(fd) {
         const stat = fs.fstatSync(fd);
@@ -371,7 +360,7 @@ test('shrinking to an empty or incomplete journal is FILE_CHANGED', async t => {
 
 test('growth by one byte is FILE_CHANGED', t => {
   const file = path.join(workdir(t), 'journal.jsonl');
-  fs.writeFileSync(file, journal());
+  fs.writeFileSync(file, emptyJournal);
   const { fs: spied } = spy({
     fstatSync(fd) {
       const stat = fs.fstatSync(fd);
@@ -394,7 +383,7 @@ test('growth by one byte is FILE_CHANGED', t => {
 test('UTF-8 conversion failures return READ_FAILED on both fs interfaces', async t => {
   for (const bounded of [false, true]) {
     for (const operation of ['toString', 'from']) await t.test(`${bounded ? 'descriptor' : 'readFileSync'} ${operation}`, t => {
-      const text = journal();
+      const text = emptyJournal;
       const bytes = Buffer.from(text);
       const file = path.join(workdir(t), 'journal.jsonl');
       fs.writeFileSync(file, bytes);
@@ -421,11 +410,11 @@ test('UTF-8 conversion failures return READ_FAILED on both fs interfaces', async
 
 test('a wrapped fs with descriptor methods bypasses its readFileSync override', t => {
   const file = path.join(workdir(t), 'journal.jsonl');
-  fs.writeFileSync(file, journal());
+  fs.writeFileSync(file, emptyJournal);
   const { fs: spied, calls } = spy({ readFileSync() { throw new Error('readFileSync override'); } });
   const result = read({ path: file, fs: spied });
   assert.equal(result.status, 'READ');
-  assert.equal(result.serialized, journal());
+  assert.equal(result.serialized, emptyJournal);
   assert.equal(calls.filter(call => call.name === 'readFileSync').length, 0);
 });
 
@@ -435,25 +424,25 @@ test('symlinked parents and hard links are read as regular files', t => {
   const alias = path.join(dir, 'alias');
   fs.mkdirSync(parent);
   const file = path.join(parent, 'journal.jsonl');
-  fs.writeFileSync(file, journal());
+  fs.writeFileSync(file, emptyJournal);
   const hard = path.join(dir, 'hard.jsonl');
   fs.linkSync(file, hard);
-  assert.equal(read({ path: hard, fs }).serialized, journal());
+  assert.equal(read({ path: hard, fs }).serialized, emptyJournal);
   try { fs.symlinkSync(parent, alias, process.platform === 'win32' ? 'junction' : 'dir'); }
   catch { t.skip('directory symlinks are not available'); return; }
-  assert.equal(read({ path: path.join(alias, 'journal.jsonl'), fs }).serialized, journal());
+  assert.equal(read({ path: path.join(alias, 'journal.jsonl'), fs }).serialized, emptyJournal);
 });
 
 test('without O_NOFOLLOW a stale lstat can still follow a final symlink', t => {
   const dir = workdir(t);
   const file = path.join(dir, 'journal.jsonl');
   const link = path.join(dir, 'link.jsonl');
-  fs.writeFileSync(file, journal());
+  fs.writeFileSync(file, emptyJournal);
   try { fs.symlinkSync(file, link); } catch { t.skip('symlinks are not available'); return; }
   const { fs: spied, calls } = spy({ lstatSync: () => fs.lstatSync(file) });
   spied.constants = {};
   const result = read({ path: link, fs: spied });
   assert.equal(result.status, 'READ');
-  assert.equal(result.serialized, journal());
+  assert.equal(result.serialized, emptyJournal);
   assert.equal(calls.find(call => call.name === 'openSync').args[1], 'r');
 });

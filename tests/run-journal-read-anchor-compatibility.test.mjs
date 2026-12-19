@@ -5,30 +5,21 @@ import assert from 'node:assert/strict';
 import * as realFs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRunJournal } from '../history/run-journal-v1.mjs';
+import { build } from './helpers/anchor-journal.mjs';
 import {
   adoptJournal, anchorFileName, reanchorJournal, verifyAnchoredJournal, writeAnchoredJournal,
 } from '../history/run-journal-anchor-v1.mjs';
 
-function build(ids) {
-  const journal = createRunJournal({ projectId: 'compatibility', maxEntries: 8, heartbeatTtlMs: 10, redactPaths: [] });
-  for (const id of ids) {
-    assert.equal(journal.append({
-      id, projectId: 'compatibility', runId: 'run-a', attempt: 0, candidateId: 'candidate-a',
-      stage: 'test', receiptId: 'receipt-a', createdAt: 100, ttlMs: 1000,
-      state: 'SUCCEEDED', heartbeatAt: null, retryOf: null, revokes: null,
-      payload: { note: 'small synthetic fixture' },
-    }, 100).status, 'APPENDED');
-  }
-  return journal.serialize(100);
-}
-
-const beforeText = build(['entry-a']);
-const afterText = build(['entry-a', 'entry-b']);
+const compatibilityJournal = {
+  cfg: { projectId: 'compatibility' },
+  patch: { projectId: 'compatibility', payload: { note: 'small synthetic fixture' } },
+};
+const beforeText = build(['entry-a'], compatibilityJournal);
+const afterText = build(['entry-a', 'entry-b'], compatibilityJournal);
 const consumers = {
-  verify: options => verifyAnchoredJournal(options),
-  adopt: options => adoptJournal(options),
-  reanchor: options => reanchorJournal(options),
+  verify: verifyAnchoredJournal,
+  adopt: adoptJournal,
+  reanchor: reanchorJournal,
   write: options => writeAnchoredJournal({ ...options, serialized: afterText }),
 };
 const refusedRead = (consumer, cause) => consumer === 'verify'

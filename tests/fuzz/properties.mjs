@@ -8,7 +8,8 @@ import { anchorFileName, describeJournal, verifyAnchoredJournal, writeAnchoredJo
 import { readSerializedJournal } from '../../history/run-journal-store-v1.mjs';
 import { reopen } from '../../history/run-journal-v1.mjs';
 import { validateData } from '../../history/validate-data.mjs';
-import { build, canonical, hash, rebuild } from '../helpers/anchor-journal.mjs';
+import { build, rebuild } from '../helpers/anchor-journal.mjs';
+import { canonical, hash } from '../helpers/journal-fixtures.mjs';
 import { memoryAnchorFixture } from '../helpers/anchor-win32-fs.mjs';
 import { validateReport, validReports } from '../validate-data-security-cases.mjs';
 

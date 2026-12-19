@@ -5,32 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRunJournal, reopen } from '../history/run-journal-v1.mjs';
-
-const config = patch => ({
-  projectId: 'project-a',
-  maxEntries: 8,
-  heartbeatTtlMs: 10,
-  redactPaths: ['payload.apiKey', 'payload.nested.token'],
-  ...patch,
-});
-
-const entry = (id = 'entry-a', patch = {}) => ({
-  id,
-  projectId: 'project-a',
-  runId: 'run-a',
-  attempt: 0,
-  candidateId: 'candidate-a',
-  stage: 'test',
-  receiptId: 'receipt-a',
-  createdAt: 100,
-  ttlMs: 1000,
-  state: 'SUCCEEDED',
-  heartbeatAt: null,
-  retryOf: null,
-  revokes: null,
-  payload: { note: 'safe-note' },
-  ...patch,
-});
+import { config, entry } from './helpers/journal-fixtures.mjs';
 
 const expect = patch => ({
   projectId: 'project-a',
@@ -40,7 +15,9 @@ const expect = patch => ({
 });
 
 const written = (configPatch = {}, entryPatch = {}, now = 200) => {
-  const journal = createRunJournal(config(configPatch));
+  const journal = createRunJournal(config({
+    redactPaths: ['payload.apiKey', 'payload.nested.token'], ...configPatch,
+  }));
   assert.equal(journal.append(entry('entry-a', entryPatch), 100).status, 'APPENDED');
   return journal.serialize(now);
 };

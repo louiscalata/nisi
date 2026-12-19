@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Exploratory, opt-in local inference pilot. The frozen oracle is outside the workflow.
 import fs from 'node:fs/promises';
-import { realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { invokedAsMain } from '../invoked-as-main.mjs';
 import { createLocalChatAuthorAdapter, strictJSON } from '../../adapters/local-chat.mjs';
 import { createCandidate, sha256Text, stableStringify } from '../../workflow/contracts.mjs';
 import { runWorkflow } from '../../workflow/engine.mjs';
@@ -201,14 +201,7 @@ export async function main(argv = process.argv.slice(2), { fetch, routerCommand 
   }
 }
 
-// Compare real paths so a symlinked checkout or install still runs as main.
-let invokedAsMain = false;
-try {
-  invokedAsMain = Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
-} catch {
-  // A missing argv path means this module was imported, not invoked.
-}
-if (invokedAsMain) {
+if (invokedAsMain(import.meta.url)) {
   main().then(result => console.log(JSON.stringify({ rows: result.rows.length, model: result.model })),
     error => { console.error(error.message); process.exitCode = 1; });
 }

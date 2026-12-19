@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Synthetic inference-interface adaptation specimens. No provider is contacted.
 import fs from 'node:fs/promises';
-import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { invokedAsMain } from '../invoked-as-main.mjs';
 import { runWorkflow } from '../../workflow/engine.mjs';
 import { createCandidate } from '../../workflow/contracts.mjs';
 import { createLocalChatAuthorAdapter, createLocalChatReviewerAdapter } from '../../adapters/local-chat.mjs';
@@ -15,7 +15,7 @@ import { scoreRun } from './score.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const sourceFiles = [
-  'benchmarks/value/interop.mjs', 'tests/value-interop.test.mjs',
+  'benchmarks/invoked-as-main.mjs', 'benchmarks/value/interop.mjs', 'tests/value-interop.test.mjs',
   'benchmarks/value/fixtures.mjs', 'benchmarks/value/score.mjs',
   'benchmarks/value/PROTOCOL.md',
   'workflow/engine.mjs', 'workflow/contracts.mjs', 'adapters/local-chat.mjs',
@@ -241,11 +241,4 @@ export async function main(output) {
   return result;
 }
 
-// Compare real paths so a symlinked checkout or install still runs as main.
-let invokedAsMain = false;
-try {
-  invokedAsMain = Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
-} catch {
-  // A missing argv path means this module was imported, not invoked.
-}
-if (invokedAsMain) await main(process.argv[2]);
+if (invokedAsMain(import.meta.url)) await main(process.argv[2]);
