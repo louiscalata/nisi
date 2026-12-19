@@ -5,29 +5,10 @@ import assert from 'node:assert/strict';
 import * as realFs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { createHash } from 'node:crypto';
 import { writeSerializedJournal as write, readSerializedJournal as read } from '../history/run-journal-store-v1.mjs';
+import { canonical, hash, storeJournal as journal } from './helpers/journal-fixtures.mjs';
 
-const hash = value => createHash('sha256').update(value).digest('hex');
-const canonical = value => Array.isArray(value) ? '[' + value.map(canonical).join(',') + ']'
-  : value && typeof value === 'object' ? '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}'
-    : JSON.stringify(value);
 const DIRECTORY = process.platform === 'win32' ? 'r+' : 'r';
-
-function journal(payload = 'café 🌱', empty = false, count = 1) {
-  const header = { type: 'header', schema: 'nisi-run-journal-v1', config: { projectId: 'store', maxEntries: 10, heartbeatTtlMs: 100, redactPaths: [] }, now: 10 };
-  const lines = [canonical(header)];
-  let previousHash = hash('nisi-run-journal/header/v1\n' + lines[0]);
-  for (let index = 0; index < (empty ? 0 : count); index++) {
-    const entry = { id: 'e' + (index + 1), projectId: 'store', runId: 'r1', attempt: 0, candidateId: 'c1', stage: 'test', receiptId: null, createdAt: 10, ttlMs: 100, state: 'SUCCEEDED', heartbeatAt: null, retryOf: null, revokes: null, payload };
-    const record = { entry, fingerprint: hash('nisi-run-journal/input/v1\n' + canonical(entry)), retained: true };
-    const body = { seq: index + 1, previousHash, record };
-    previousHash = hash('nisi-run-journal/record/v1\n' + canonical(body));
-    lines.push(canonical({ type: 'entry', ...body, hash: previousHash }));
-  }
-  lines.push(canonical({ type: 'footer', count: empty ? 0 : count, lastHash: previousHash }));
-  return lines.join('\n') + '\n';
-}
 
 function fixture(t, hooks = {}) {
   const dir = realFs.mkdtempSync(join(tmpdir(), 'nisi-journal-store-'));
@@ -238,7 +219,7 @@ test('read refuses malformed UTF-8, corrupt chain/footer/schema, trailing data a
     'null\nnull\n', '{}\n{}\n'
   ];
   for (const field of ['seq', 'previousHash']) {
-    const chain = journal('two entries', false, 2).trimEnd().split('\n').map(JSON.parse);
+    const chain = journal('two entries', 2).trimEnd().split('\n').map(JSON.parse);
     const target = chain[2];
     target[field] = field === 'seq' ? 3 : '0'.repeat(64);
     target.hash = hash('nisi-run-journal/record/v1\n' + canonical({ seq: target.seq, previousHash: target.previousHash, record: target.record }));
@@ -249,10 +230,10 @@ test('read refuses malformed UTF-8, corrupt chain/footer/schema, trailing data a
     realFs.writeFileSync(f.path, bytes);
     refused(read(f), 'INVALID_JOURNAL');
   }
-  realFs.writeFileSync(f.path, journal('two entries', false, 2));
-  assert.equal(read(f).serialized, journal('two entries', false, 2));
-  realFs.writeFileSync(f.path, journal('empty', true));
-  assert.equal(read(f).serialized, journal('empty', true));
+  realFs.writeFileSync(f.path, journal('two entries', 2));
+  assert.equal(read(f).serialized, journal('two entries', 2));
+  realFs.writeFileSync(f.path, journal('empty', 0));
+  assert.equal(read(f).serialized, journal('empty', 0));
 });
 
 test('store refuses a self-consistent chain with an invalid journal entry', t => {

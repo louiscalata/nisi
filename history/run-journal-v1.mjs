@@ -13,7 +13,7 @@ const BAD = new Set(['__proto__','prototype','constructor']);
 const MARK = '[REDACTED]';
 const MAX_RECORDS = 10000;
 
-const err = (code, message = code) => { const e = new Error(message); e.code = code; return e; };
+const err = code => { const e = new Error(code); e.code = code; return e; };
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const exact = (o, keys) => o && typeof o === 'object' && !Array.isArray(o) &&
   Object.keys(o).length === keys.length && keys.every(k => own(o, k));
@@ -121,7 +121,7 @@ function entryOf(input, now, budget) {
       (e.heartbeatAt !== null && e.heartbeatAt > e.createdAt) || (e.receiptId !== null && !id(e.receiptId)) ||
       (e.retryOf !== null && !id(e.retryOf)) || (e.revokes !== null && !id(e.revokes)) ||
       (e.state === 'REVOKED' ? e.revokes === null || e.retryOf !== null : e.revokes !== null) ||
-      (now !== undefined && e.createdAt > now)) throw err('ENTRY');
+      e.createdAt > now) throw err('ENTRY');
   return e;
 }
 function stringUnits(value) {
@@ -169,8 +169,16 @@ function referenceProblem(entry, byId, retries, revoked, now) {
 }
 
 function build(config, watermark = 0, initial = [], sealed = false) {
-  const records = initial.slice(), byId = new Map(), revoked = new Set(), active = new Map(), retries = new Set();
-  for (const r of records) { byId.set(r.entry.id, r); if (r.retained) active.set(r.entry.id,r); if (r.entry.retryOf!==null) retries.add(retryKey(r.entry)); if (r.entry.revokes !== null) revoked.add(r.entry.revokes); }
+  const records = [], byId = new Map(), revoked = new Set(), active = new Map(), retries = new Set();
+  function addRecord(record) {
+    const { entry } = record;
+    records.push(record);
+    byId.set(entry.id, record);
+    if (record.retained) active.set(entry.id, record);
+    if (entry.retryOf !== null) retries.add(retryKey(entry));
+    if (entry.revokes !== null) revoked.add(entry.revokes);
+  }
+  for (const record of initial) addRecord(record);
   let mark = watermark;
   const prune = now => {
     const retired = [];
@@ -216,7 +224,7 @@ function build(config, watermark = 0, initial = [], sealed = false) {
     const problem = referenceProblem(e, byId, retries, revoked, now);
     if (problem !== null) return freeze({status:'REFUSED',id:e.id,reason:problem});
     if (budget.units > MAX_COPY_STRING_UNITS) throw err('ENTRY');
-    const r={entry:e,fingerprint:fingerprint(e),retained:true,historical:false}; records.push(r); byId.set(e.id,r); active.set(e.id,r); if(e.retryOf!==null) retries.add(retryKey(e)); if (e.revokes!==null) revoked.add(e.revokes);
+    addRecord({ entry: e, fingerprint: fingerprint(e), retained: true, historical: false });
     mark=now; prune(now); return freeze({status:'APPENDED',id:e.id});
   };
   const list = now => { time(now); prune(now); return freeze(records.map(r=>view(r,now))); };
@@ -231,7 +239,7 @@ function build(config, watermark = 0, initial = [], sealed = false) {
     records.forEach((r,i)=>{ const record={entry:r.entry,fingerprint:r.fingerprint,retained:r.retained}, env={type:'entry',seq:i+1,previousHash:prev,record,hash:sha256('nisi-run-journal/record/v1\n'+canonicalJson({seq:i+1,previousHash:prev,record}))}; lines.push(canonicalJson(env)); prev=env.hash; });
     lines.push(canonicalJson({type:'footer',count:records.length,lastHash:prev})); return lines.join('\n')+'\n';
   };
-  return {api:freeze({append,list,retain,serialize}), records, byId, revoked, active, retries};
+  return {api:freeze({append,list,retain,serialize}), records, byId, revoked, addRecord, retries};
 }
 
 function parseLine(raw) {
@@ -239,7 +247,7 @@ function parseLine(raw) {
 }
 function report(status, ids, line, reason) { return freeze({status,recoveredIds:ids,rejectedLine:line,reason,authorizing:false}); }
 
-export function createRunJournal(input) { const c=configOf(input), b=build(c); return b.api; }
+export function createRunJournal(input) { return build(configOf(input)).api; }
 
 function reopenData(serialized, expected) {
   if (typeof serialized !== 'string' || !serialized.includes('\n')) return {journal:null,report:report('INVALID',[],1,'HEADER')};
@@ -251,7 +259,7 @@ function reopenData(serialized, expected) {
   let config; try { config=configOf(header.config); } catch (_) { return {journal:null,report:report('INVALID',[],1,'HEADER')}; }
   if (expected) { const problem=expectationProblem(config,header.now,expected); if (problem) return {journal:null,report:report('INVALID',[],1,problem)}; }
   const journalState=build(config,header.now), ids=[]; let prev=sha256('nisi-run-journal/header/v1\n'+canonicalJson(header)), footer=false, bad=null, retained=0, legacy=null;
-  const failAt=(line,reason='RECORD',status='INVALID')=>{bad={line,reason,status};};
+  const failAt = (line, reason = 'RECORD') => { bad = { line, reason, status: 'INVALID' }; };
   for(let n=1;n<lines.length&&!bad;n++) {
     const envelope=parseLine(lines[n]); if (!envelope) { failAt(n+1); break; }
     if (envelope.type==='footer') {
@@ -274,7 +282,9 @@ function reopenData(serialized, expected) {
       if (redact(entry,config._paths) || expired({entry:entry},header.now)) { failAt(n+1); break; }
       retained++; if(retained>config.maxEntries){failAt(n+1);break;} }
     if (referenceProblem(entry, journalState.byId, journalState.retries, journalState.revoked, header.now) !== null) { failAt(n+1); break; }
-    const record={entry:entry,fingerprint:envelope.record.fingerprint,retained:envelope.record.retained,historical:true}; journalState.records.push(record); journalState.byId.set(entry.id,record); if(record.retained)journalState.active.set(entry.id,record); if(entry.retryOf!==null)journalState.retries.add(retryKey(entry)); if(entry.revokes!==null)journalState.revoked.add(entry.revokes); prev=envelope.hash; ids.push(entry.id);
+    journalState.addRecord({ entry, fingerprint: envelope.record.fingerprint, retained: envelope.record.retained, historical: true });
+    prev = envelope.hash;
+    ids.push(entry.id);
   }
   if (!bad && !footer) bad={line:lines.length+1,reason:trailing?'TRUNCATED':'MISSING_FOOTER',status:'INCOMPLETE'};
   if (bad) { const sealed=build(config,header.now,journalState.records,true); return {journal:sealed.api,report:report(bad.status,ids,bad.line,bad.reason)}; }

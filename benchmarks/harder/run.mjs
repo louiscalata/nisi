@@ -5,11 +5,11 @@
 // check, tests and a repair budget of 2. Test failures say WHICH parts are
 // wrong, never the expected values.
 import fs from 'node:fs/promises';
-import { realpathSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { pathToFileURL, fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { invokedAsMain } from '../invoked-as-main.mjs';
 import { createLocalChatAuthorAdapter, strictJSON, LOCAL_CHAT_REASONING_EFFORTS } from '../../adapters/local-chat.mjs';
 import { planWithJev, createJevReviewer, REMOTE_JUDGE_NOTICE, REMOTE_JUDGE_OPT_IN } from '../../adapters/jev-advisor.mjs';
 import { createJevJudge, JEV_API_KEY_ENV } from '../../adapters/jev-client.mjs';
@@ -239,13 +239,6 @@ export async function main(argv = process.argv.slice(2), { fetch, jevFetch } = {
   } finally { await output.close(); }
 }
 
-// Compare real paths so a symlinked checkout or install still runs as main.
-let invokedAsMain = false;
-try {
-  invokedAsMain = Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
-} catch {
-  // A missing argv path means this module was imported, not invoked.
-}
-if (invokedAsMain) {
+if (invokedAsMain(import.meta.url)) {
   main().then(result => console.log(JSON.stringify(result.summary)), error => { console.error(error.message); process.exitCode = 1; });
 }

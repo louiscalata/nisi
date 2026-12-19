@@ -14,7 +14,7 @@ const DEFAULT_MAX_TOKENS = 4096;
 export const LOCAL_CHAT_REASONING_EFFORTS = Object.freeze(['none', 'minimal', 'low', 'medium', 'high']);
 const MAX_TIMEOUT = 86_400_000;
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const fail = (code, message = code) => { const error = new Error(message); error.code = code; throw error; };
+const fail = code => { const error = new Error(code); error.code = code; throw error; };
 
 function validateEndpoint(value) {
   if (typeof value !== 'string' || value.length > 2048) fail('LOCAL_CHAT_ENDPOINT_INVALID');
@@ -279,7 +279,6 @@ async function call(state, payload, operation, receipts, transform) {
   } finally { clearTimeout(timer); try { upstream?.removeEventListener('abort', abort); } catch {} }
 }
 
-function bindingEvidence(bound, extra) { return { ...(isRecord(bound) ? bound : {}), ...extra }; }
 function note(value) { if (typeof value !== 'string' || value.trim() === '' || value.length > 4096) fail('LOCAL_CHAT_NOTE_INVALID'); return value; }
 function exact(value, keys) {
   if (isRecord(value)) {
@@ -297,12 +296,17 @@ export function createLocalChatAuthorAdapter(input) {
     async draft(payload) { return call(state, payload, 'draft', receipts, (output, bound) => {
       exact(output, ['candidate', 'note']); if (!isRecord(output.candidate)) fail('LOCAL_CHAT_DRAFT_INVALID');
       const normalized = createCandidate(output.candidate, { authorId: state.id });
-      return { candidate: output.candidate, evidence: bindingEvidence(bound, { candidateFingerprint: normalized.fingerprint, note: note(output.note) }) }; }); },
+      return { candidate: output.candidate, evidence: { ...bound, candidateFingerprint: normalized.fingerprint, note: note(output.note) } }; }); },
     async repair(payload) { return call(state, payload, 'repair', receipts, (output, bound) => {
       exact(output, ['status', 'candidate', 'note']); if (!['REPAIRED', 'NO_CHANGE'].includes(output.status)) fail('LOCAL_CHAT_REPAIR_INVALID');
       if (output.status === 'REPAIRED' ? !isRecord(output.candidate) : output.candidate !== null) fail('LOCAL_CHAT_REPAIR_INVALID');
-      const candidate = output.status === 'REPAIRED' ? output.candidate : null; const normalized = candidate ? createCandidate(candidate, { authorId: state.id }) : null;
-      return { status: output.status, candidate, evidence: bindingEvidence(bound, { candidateFingerprint: normalized?.fingerprint ?? bound.candidateFingerprint, baseCandidateFingerprint: bound.candidateFingerprint, note: note(output.note) }) }; }); }
+      const { candidate } = output;
+      const normalized = candidate ? createCandidate(candidate, { authorId: state.id }) : null;
+      return { status: output.status, candidate, evidence: {
+        ...bound, candidateFingerprint: normalized?.fingerprint ?? bound.candidateFingerprint,
+        baseCandidateFingerprint: bound.candidateFingerprint, note: note(output.note),
+      } };
+    }); }
   });
 }
 
@@ -313,7 +317,7 @@ export function createLocalChatReviewerAdapter(input) {
     receipts: () => cloneFreeze(receipts),
     async review(payload) { return call(state, payload, 'review', receipts, (output, bound) => {
       exact(output, ['findings', 'summary']); const findings = validateFindings(output.findings, 'LOCAL_CHAT'); const summary = note(output.summary);
-      return { status: findings.length === 0 ? 'PASS' : 'FAIL', evidence: bindingEvidence(bound, { reviewerId: state.id, findings, summary, reason: findings.length === 0 ? '' : summary }) }; }); }
+      return { status: findings.length === 0 ? 'PASS' : 'FAIL', evidence: { ...bound, reviewerId: state.id, findings, summary, reason: findings.length === 0 ? '' : summary } }; }); }
   });
 }
 

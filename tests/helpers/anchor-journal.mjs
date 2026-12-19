@@ -1,20 +1,8 @@
 // Copyright 2026 Louis Calata
 // SPDX-License-Identifier: Apache-2.0
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { canonical, config, entry, hash } from './journal-fixtures.mjs';
 import { createRunJournal } from '../../history/run-journal-v1.mjs';
-
-export const hash = value => createHash('sha256').update(value).digest('hex');
-export const canonical = value => Array.isArray(value) ? '[' + value.map(canonical).join(',') + ']'
-  : value && typeof value === 'object' ? '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + canonical(value[k])).join(',') + '}'
-    : JSON.stringify(value);
-
-export const config = patch => ({ projectId: 'project-a', maxEntries: 8, heartbeatTtlMs: 10, redactPaths: [], ...patch });
-export const entry = (id, patch) => ({
-  id, projectId: 'project-a', runId: 'run-a', attempt: 0, candidateId: 'candidate-a', stage: 'test', receiptId: 'receipt-a',
-  createdAt: 100, ttlMs: 1000, state: 'SUCCEEDED', heartbeatAt: null, retryOf: null, revokes: null,
-  payload: { note: 'safe-note' }, ...patch,
-});
 
 // Serialized journal with the given ids, all appended at one clock value.
 export function build(ids, { cfg, now = 100, patch } = {}) {
