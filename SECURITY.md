@@ -94,9 +94,10 @@ Two limits are worth stating plainly because they are easy to misread:
   rewrite of a retained payload that comes with an appended entry (the journal is
   then ahead of its anchor, and a re-anchor accepts it), or a one-write rollback
   while a pending slot is set. It authenticates no writer
-  (keyed authentication, R2, is not started). Nothing in it was run on Windows or
-  on any hardware, and file permissions or ACLs on the anchor directory are the
-  host's to set. See [the run journal guide](docs/run-journal.md#anchor).
+  (keyed authentication, R2, is not started). Windows CI runs the anchor suite.
+  Native Windows filesystem behavior and hardware checks were not run, and file
+  permissions or ACLs on the anchor directory are the host's to set. See
+  [the run journal guide](docs/run-journal.md#anchor).
 - Journal redaction applies only at configured paths. Copies of a value at
   other paths remain stored. Neither redaction nor hashing proves that an
   original value cannot be inferred. Hosts must bound input bytes and rotate

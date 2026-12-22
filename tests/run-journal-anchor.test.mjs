@@ -1745,6 +1745,44 @@ test('18 file names are lowercase hex, the rename retry works and a failed direc
 
 });
 
+test('a retry of an unsynced write syncs both files and both directories', t => {
+  const bytes = build(['entry-a']);
+  let fileSyncs = 0;
+  const f = fixture(t, { fsyncSync: (event, invoke) => { if (++fileSyncs === 1) throw eio(); return invoke(); } });
+  assert.equal(put(f, bytes).durable, false);
+  const all = [f.journalPath, f.journalDir, f.anchorPath, f.anchorDir];
+  const retry = failing => {
+    const synced = [];
+    const result = writeAnchoredJournal({ ...withFs(f, { fsyncSync: (event, invoke) => {
+      if (event.descriptor?.path === failing) throw eio();
+      synced.push(event.descriptor?.path);
+      return invoke();
+    } }), serialized: bytes });
+    assert.equal(result.status, 'UNCHANGED');
+    assert.equal(result.committed, false);
+    return { durable: result.durable, synced };
+  };
+  const good = retry(null);
+  assert.equal(good.durable, true);
+  assert.deepEqual([...good.synced].sort(), [...all].sort());
+  for (const path of all) assert.equal(retry(path).durable, false, path);
+});
+
+test('a retry is not durable when the journal changes during the sync', t => {
+  const f = fixture(t);
+  const bytes = build(['entry-a']);
+  wrote(put(f, bytes));
+  let swapped = false;
+  const result = writeAnchoredJournal({ ...withFs(f, { fsyncSync: (event, invoke) => {
+    const value = invoke();
+    if (!swapped && event.descriptor?.path === f.journalPath) { swapped = true; realFs.writeFileSync(f.journalPath, 'other bytes'); }
+    return value;
+  } }), serialized: bytes });
+  assert.equal(swapped, true);
+  assert.equal(result.status, 'UNCHANGED');
+  assert.equal(result.durable, false);
+});
+
 test('19 no payload, path or error text appears in the anchor or in any result', t => {
   const MARKER = 'PAYLOAD-MARKER-19';
   const LEAK = 'LEAK-MARKER-19';

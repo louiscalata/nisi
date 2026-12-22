@@ -167,6 +167,115 @@ test('the hosted judge is opt-in; a set TYPESAFE_API_KEY alone prints one line a
   }
 });
 
+test('a fetch that returns a Response directly is accepted', async () => {
+  const payload = { model: 'jev-1.14.0', answers: { q: { noul: 0.25 } } };
+  const fetch = () => new Response(JSON.stringify(payload), { status: 200 });
+  const judge = createJevJudge({ apiKey: KEY, fetch });
+  assert.deepEqual(await call(judge), { model: 'jev-1.14.0', answers: { q: { noul: 0.25 } } });
+});
+
+test('an abort before the body is read does not leave the timer or a stalled read', async () => {
+  const timeouts = () => process.getActiveResourcesInfo().filter(name => name === 'Timeout').length;
+  const before = timeouts();
+  const host = new AbortController();
+  let release = () => {};
+  const fetch = () => {
+    const stream = new ReadableStream({
+      start(controller) { release = () => controller.error(new Error('released')); },
+      pull() { return new Promise(() => {}); },
+    });
+    const response = new Response(stream, { status: 200 });
+    const body = response.body;
+    const getReader = body.getReader.bind(body);
+    // The host abort lands while getReader is on the stack, before a listener added afterwards can see it.
+    body.getReader = () => { host.abort(); return getReader(); };
+    return Promise.resolve(response);
+  };
+  const judge = createJevJudge({ apiKey: KEY, timeoutMs: 60_000, fetch });
+  const started = Date.now();
+  const pending = judge(
+    { state: { task: { taskId: 't' } }, questions: { q: { type: 'noul', instructions: 'Is it true?' } } },
+    host.signal,
+  ).then(() => null, error => error);
+  let stallTimer;
+  const winner = await Promise.race([
+    pending.then(error => ({ error })),
+    new Promise(resolve => { stallTimer = setTimeout(() => resolve({ stalled: true }), 500); }),
+  ]);
+  clearTimeout(stallTimer);
+  if (winner.stalled) {
+    try { release(); } catch { /* the body already ended */ }
+    await pending;
+    assert.fail('aborted request kept a stalled body and its timer');
+  }
+  assert.equal(winner.error?.code, 'JEV_UNAVAILABLE');
+  assert.ok(Date.now() - started < 1000);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(timeouts(), before);
+});
+
+test('a call that is already cancelled sends nothing', async () => {
+  let sent = 0;
+  const judge = createJevJudge({ apiKey: KEY, fetch: async () => { sent += 1; return new Response('', { status: 401 }); } });
+  await assert.rejects(judge({ state: { a: 1 }, questions: { q: { type: 'noul', instructions: 'x' } } }, AbortSignal.abort()), { code: 'JEV_UNAVAILABLE' });
+  assert.equal(sent, 0);
+});
+
+test('a response that arrives after a cancel has its body released', async () => {
+  const host = new AbortController();
+  let arrive;
+  let cancelled = false;
+  const judge = createJevJudge({ apiKey: KEY, fetch: () => new Promise(resolve => { arrive = resolve; }) });
+  const call = judge({ state: { a: 1 }, questions: { q: { type: 'noul', instructions: 'x' } } }, host.signal);
+  host.abort();
+  await assert.rejects(call, { code: 'JEV_UNAVAILABLE' });
+  arrive(new Response(new ReadableStream({ cancel() { cancelled = true; } })));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cancelled, true);
+});
+
+test('host cancellation during a body read settles when cancel leaves the read pending', async () => {
+  const timeouts = () => process.getActiveResourcesInfo().filter(name => name === 'Timeout').length;
+  const before = timeouts();
+  const host = new AbortController();
+  let started;
+  const reading = new Promise(resolve => { started = resolve; });
+  let cancelled = 0;
+  const fetch = () => ({
+    ok: true,
+    status: 200,
+    body: {
+      getReader() {
+        return {
+          read() { started(); return new Promise(() => {}); },
+          cancel() { cancelled += 1; return Promise.resolve(); },
+          releaseLock() {},
+        };
+      },
+    },
+  });
+  const judge = createJevJudge({ apiKey: KEY, timeoutMs: 1000, fetch });
+  const pending = judge(
+    { state: { task: { taskId: 't' } }, questions: { q: { type: 'noul', instructions: 'Is it true?' } } },
+    host.signal,
+  ).then(() => null, error => error);
+  await reading;
+  host.abort();
+  let stallTimer;
+  const winner = await Promise.race([
+    pending.then(error => ({ error })),
+    new Promise(resolve => { stallTimer = setTimeout(() => resolve({ stalled: true }), 500); }),
+  ]);
+  clearTimeout(stallTimer);
+  if (winner.stalled) {
+    assert.fail('aborted body read left the judge and its timer unsettled');
+  }
+  assert.equal(winner.error?.code, 'JEV_UNAVAILABLE');
+  assert.equal(cancelled, 1);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(timeouts(), before);
+});
+
 test('timeoutMs on planWithJev and createJevReviewer reaches the built-in client', async () => {
   const saved = process.env[JEV_API_KEY_ENV];
   process.env[JEV_API_KEY_ENV] = KEY;

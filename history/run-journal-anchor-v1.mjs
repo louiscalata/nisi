@@ -209,6 +209,25 @@ function writeAnchorFile(fs, path, bytes, guard, sleep) {
   return { ...result, durable: result.fileSynced && result.directorySynced };
 }
 
+// Sync files that are already in place, with their directories. Windows flushes a file only through a writable handle.
+function syncInPlace(fs, paths) {
+  const sync = (path, flags) => {
+    const fd = fs.openSync(path, flags);
+    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  };
+  try {
+    // The same open protections as readAnchor: no followed link, no wait on a FIFO.
+    const { constants } = fs;
+    const fileFlags = sep === '\\' ? 'r+' : constants?.O_NOFOLLOW === undefined ? 'r' : constants.O_RDONLY | constants.O_NOFOLLOW | (constants.O_NONBLOCK || 0);
+    for (const path of paths) {
+      if (!fs.lstatSync(path).isFile()) return false;
+      sync(path, fileFlags);
+      sync(dirname(path), directoryFlags);
+    }
+    return true;
+  } catch { return false; }
+}
+
 // All traversal is bounded and uses only the caller's filesystem. Resolve a link
 // before consuming the next component: neither Windows normalization nor realpath
 // given a whole link/.. spelling preserves the physical parent in every case.
@@ -529,6 +548,12 @@ export const writeAnchoredJournal = guarded(options => {
   }
   const current = anchor.current;
   if (previous !== null && next.fileSha256 === current.fileSha256) {
+    // This can be the retry of a write whose sync failed, so sync again. Then read again, so
+    // durable describes the journal and anchor that are at these paths now.
+    const synced = syncInPlace(fs, [context.journalPath, anchorPath]);
+    const again = readAnchor(fs, anchorPath);
+    durable = durable && synced && again.found === true && again.bytes.equals(onDisk)
+      && readJournal(context).description?.fileSha256 === current.fileSha256;
     return { status: 'UNCHANGED', committed: false, durable, generation: current.generation, sha256: next.fileSha256, bytes: Buffer.byteLength(serialized, 'utf8') };
   }
 

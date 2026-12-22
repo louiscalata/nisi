@@ -69,7 +69,7 @@ function loopbackFetch(url, { method = 'POST', headers = {}, body, signal } = {}
   });
 }
 
-function config(input, role) {
+function config(input) {
   if (!isRecord(input)) fail('LOCAL_CHAT_CONFIG_INVALID');
   const keys = ['endpoint', 'destination', 'model', 'id', 'maxResponseBytes', 'maxRequestBytes', 'maxOutputTokens', 'reasoningEffort', 'timeoutMs', 'fetch'];
   if (Reflect.ownKeys(input).some(key => !keys.includes(key))) fail('LOCAL_CHAT_CONFIG_INVALID');
@@ -88,7 +88,7 @@ function config(input, role) {
   if (input.reasoningEffort !== undefined && !LOCAL_CHAT_REASONING_EFFORTS.includes(input.reasoningEffort)) fail('LOCAL_CHAT_REASONING_EFFORT_INVALID');
   return Object.freeze({ endpoint, model: input.model, id: input.id, maxResponseBytes, maxRequestBytes, maxOutputTokens,
     reasoningEffort: input.reasoningEffort ?? null,
-    timeoutMs: input.timeoutMs ?? 120000, fetch: input.fetch ?? loopbackFetch, role });
+    timeoutMs: input.timeoutMs ?? 120000, fetch: input.fetch ?? loopbackFetch });
 }
 
 // JSON.parse accepts duplicate names. This small recursive codec rejects them first,
@@ -289,7 +289,7 @@ function exact(value, keys) {
 }
 
 export function createLocalChatAuthorAdapter(input) {
-  const state = config(input, 'author');
+  const state = config(input);
   const receipts = [];
   return Object.freeze({ id: state.id,
     receipts: () => cloneFreeze(receipts),
@@ -311,7 +311,7 @@ export function createLocalChatAuthorAdapter(input) {
 }
 
 export function createLocalChatReviewerAdapter(input) {
-  const state = config(input, 'reviewer');
+  const state = config(input);
   const receipts = [];
   return Object.freeze({ id: state.id,
     receipts: () => cloneFreeze(receipts),

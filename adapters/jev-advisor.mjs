@@ -13,6 +13,7 @@
 
 import { cloneFreeze, sha256Text, stableStringify } from '../workflow/contracts.mjs';
 import { createJevJudge, JEV_API_KEY_ENV } from './jev-client.mjs';
+import { signalJudges } from './jev-signal-judges.mjs';
 
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const fail = code => { const error = new Error(code); error.code = code; throw error; };
@@ -35,6 +36,17 @@ const resolveJudge = (judge, fetchImpl, timeoutMs) => {
   return undefined;
 };
 const probability = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+// toFixed(2) can cross a gate: 0.496 prints as 0.50, and 0.494 prints as 0.49.
+// Add digits until the printed value agrees with the comparison.
+const formatProbability = (value, threshold, gate) => {
+  if (!gate) return value.toFixed(2);
+  const pass = value >= threshold;
+  for (let digits = 2; digits <= 20; digits += 1) {
+    const text = value.toFixed(digits);
+    if ((Number(text) >= threshold) === pass) return text;
+  }
+  return value.toString();
+};
 
 export const JEV_PLAN_CHOICES = Object.freeze({
   direct: 'A single lookup, extraction, classification or formatting step; the answer follows directly from the input.',
@@ -61,11 +73,12 @@ function checkAnswers(questions, response) {
   return answers;
 }
 
-async function ask(judge, state, questions) {
+async function ask(judge, state, questions, signal) {
   if (typeof judge !== 'function') fail('JEV_JUDGE_REQUIRED');
   const request = cloneFreeze({ state, questions });
   let response;
-  try { response = await judge(request); } catch (error) { fail(typeof error?.code === 'string' && error.code.startsWith('JEV_') ? error.code : 'JEV_UNAVAILABLE'); }
+  try { response = await (signalJudges.has(judge) ? judge(request, signal) : judge(request)); }
+  catch (error) { fail(typeof error?.code === 'string' && error.code.startsWith('JEV_') ? error.code : 'JEV_UNAVAILABLE'); }
   const answers = checkAnswers(questions, response);
   return { model: response.model, answers, requestSha256: sha256Text(stableStringify(request)) };
 }
@@ -103,19 +116,19 @@ export function createJevReviewer({ id, judge: given, gate = false, threshold = 
   if (typeof judge !== 'function') fail('JEV_JUDGE_REQUIRED');
   if (typeof gate !== 'boolean') fail('JEV_GATE_INVALID');
   if (!probability(threshold)) fail('JEV_THRESHOLD_INVALID');
-  return Object.freeze({ id, async review({ task, candidate, tests, binding }) {
+  return Object.freeze({ id, async review({ task, candidate, tests, binding, signal }) {
     const questions = {
       satisfies: { type: 'noul', instructions: 'Does `candidate` satisfy every item in `task.acceptanceCriteria` exactly, including values, ordering, types and the required output form?' },
     };
     const state = { ...taskState(task), candidate: { files: candidate?.files ?? [] }, testsPassed: tests?.status === 'PASS' };
     let verdict;
-    try { verdict = await ask(judge, state, questions); }
+    try { verdict = await ask(judge, state, questions, signal); }
     catch (error) {
       return { status: 'UNAVAILABLE', evidence: { ...binding, reviewerId: id, findings: [], summary: `Jev was unavailable (${error.code}).`, reason: error.code } };
     }
     const p = verdict.answers.satisfies.noul;
     const pass = !gate || p >= threshold;
-    const summary = `Jev ${verdict.model}: probability the candidate satisfies every criterion ${p.toFixed(2)}${gate ? ` (gate below ${threshold})` : ' (advisory)'}.`;
+    const summary = `Jev ${verdict.model}: probability the candidate satisfies every criterion ${formatProbability(p, threshold, gate)}${gate ? ` (gate below ${threshold})` : ' (advisory)'}.`;
     return { status: pass ? 'PASS' : 'FAIL', evidence: { ...binding, reviewerId: id,
       findings: pass ? [] : [{ code: 'JEV_LIKELY_INCORRECT', message: 'Jev judged that the candidate probably does not meet every acceptance criterion. Recheck each value, ordering rule and edge case.' }],
       summary, reason: pass ? '' : summary } };
