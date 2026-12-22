@@ -1,19 +1,17 @@
 # Python style
 
-This repository uses one formatter and one linter: Ruff, pinned in CI. The configuration lives in
-`pyproject.toml` (or `ruff.toml` in repositories that are not Python packages). CI is the gate.
-A local pre-commit hook is optional.
+Ruff is the formatter and linter for Nisi's Python scripts, pinned in CI and configured in
+[`ruff.toml`](../ruff.toml). A local pre-commit hook is optional.
 
 ## Formatting
 - `ruff format` owns layout. Do not hand-wrap against it.
-- Line length: see Repository settings (120 unless stated).
 - Double quotes. Four-space indentation. Magic trailing comma respected.
 - One statement per line. No `;`, no `if x: y` on one line, no assigned lambdas outside tests.
 - Strings whose bytes are hashed, pinned or shown to users as consent text are never reflowed by hand.
   The formatter does not change string values.
 
 ## Lint (`ruff check`)
-Baseline rule set for every repository:
+Enabled rule groups:
   E4, E7, E9, F    pyflakes and pycodestyle errors
   W                whitespace
   I                import order
@@ -22,7 +20,8 @@ Baseline rule set for every repository:
   N                pep8-naming
   C90              complexity, max-complexity 15
   RUF100           unused noqa
-Per repository additions are listed in Repository settings (for example BLE, T20, S).
+  PTH              pathlib
+  EXE              shebangs and executable bits
 A `# noqa: CODE` always carries a reason: `# noqa: BLE001 - thread boundary, logged`.
 
 ## Imports
@@ -96,8 +95,7 @@ A `# noqa: CODE` always carries a reason: `# noqa: BLE001 - thread boundary, log
 | config file | `ruff.toml` at the repository root (Nisi is a Node.js package; no Python ships in it) |
 | line-length | 120 |
 | target-version | `py310` |
-| extra rules | `PTH` (pathlib), `EXE` (shebangs) |
 | excluded paths | none. Ruff checks `*.py` and `*.pyi` only, not Python blocks in Markdown. |
 | per-file ignores | Existing findings in the benchmark generators and chart renderers are listed by file in `ruff.toml`. Fixing one removes it from the list. |
-| CI | The `python` job in `.github/workflows/ci.yml` runs `ruff==0.17.4` (`ruff check`, `ruff format --check`) and `benchmarks/harder/check_reproducible.py`. |
+| CI | The `python` job in `.github/workflows/ci.yml` runs `ruff==0.17.4` (`ruff check`, `ruff format --check`), frozen task reproducibility, generator and offline vendor-sync tests, and the footprint chart check. |
 | frozen output | The generators under `benchmarks/harder/` must reproduce `tasks-v1.json` and `tasks-v2.json` byte for byte (pinned in `benchmarks/harder/run.mjs`). Never apply `--unsafe-fixes` to them. |

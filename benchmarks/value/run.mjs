@@ -1,12 +1,12 @@
 // Copyright 2026 Louis Calata
 // SPDX-License-Identifier: Apache-2.0
 import fs from 'node:fs/promises';
-import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { invokedAsMain } from '../invoked-as-main.mjs';
 import { runWorkflow } from '../../workflow/engine.mjs';
 import { runCheckedLoop } from './checked-loop.mjs';
 import { scenarios, makeFixture } from './fixtures.mjs';
@@ -15,7 +15,8 @@ import { scoreRun } from './score.mjs';
 export const root = fileURLToPath(new URL('../../', import.meta.url));
 export const arms = Object.freeze({ 'checked-one-shot': runCheckedLoop, 'checked-loop': runCheckedLoop, nisi: runWorkflow });
 export async function sourceManifest() {
-  const names = ['workflow/engine.mjs', 'workflow/contracts.mjs', 'benchmarks/value/checked-loop.mjs',
+  const names = ['benchmarks/invoked-as-main.mjs', 'workflow/engine.mjs', 'workflow/contracts.mjs',
+    'benchmarks/value/checked-loop.mjs',
     'benchmarks/value/fixtures.mjs', 'benchmarks/value/score.mjs', 'benchmarks/value/run.mjs',
     'benchmarks/value/overhead.mjs', 'benchmarks/value/PROTOCOL.md'];
   return Object.fromEntries(await Promise.all(names.map(async name => [name,
@@ -67,11 +68,4 @@ export async function main() {
     modelCalls: 0, conformanceFailures: failures.map(row => ({ scenario: row.scenario, arm: row.arm, score: row.score })) }, null, 2));
   if (failures.length) process.exitCode = 1;
 }
-// Compare real paths so a symlinked checkout or install still runs as main.
-let invokedAsMain = false;
-try {
-  invokedAsMain = Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
-} catch {
-  // A missing argv path means this module was imported, not invoked.
-}
-if (invokedAsMain) await main();
+if (invokedAsMain(import.meta.url)) await main();

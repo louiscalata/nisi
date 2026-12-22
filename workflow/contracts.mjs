@@ -100,10 +100,10 @@ function relativePath(value) {
   return value;
 }
 
-function exactObject(value, expected, code = 'SCHEMA_INVALID') {
+function exactObject(value, expected, code) {
   if (isPlainObject(value)) {
     const keys = Object.keys(value);
-    if (keys.length === expected.length && keys.every(key => expected.includes(key))) return value;
+    if (keys.length === expected.length && keys.every(key => expected.includes(key))) return;
   }
   reject(code);
 }

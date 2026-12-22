@@ -19,8 +19,6 @@ Prepared from main after v0.3.2. See [release notes](docs/release-notes/v0.3.3.m
 
 - Security: reject NaN validation limits and sanitize consent executor refusals; add consent boundary coverage (PRs #138-140).
 
-- Tests: add bounded seeded fuzz checks for canonical JSON, workflow reports, and journal/store/anchor readers (PR #132).
-
 - Docs and tooling: define the release manifest and GitHub release sync contract (PR #133).
 
 - CLI: `nisi local-model` accepts optional `--timeout-ms` and `--reasoning-effort` flags (PR #143).

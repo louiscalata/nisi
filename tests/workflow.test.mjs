@@ -29,7 +29,7 @@ function candidate(raw = BASE_TEXT, authorId = 'author.one') {
   return createCandidate({ files: [file(raw)] }, { authorId });
 }
 
-function passAuthorize(task, binding) {
+function passAuthorize(binding) {
   return { status: 'PASS', evidence: { ...binding, reason: '' } };
 }
 
@@ -49,7 +49,7 @@ function adapters({ authorId = 'author.one', source = BASE_TEXT, events = [], mu
   checks = passChecks, tests = passTests, review = passReview, repair = null } = {}) {
   const author = {
     id: authorId,
-    async draft({ task, binding, candidate: supplied }) {
+    async draft({ binding }) {
       events.push('draft');
       const made = candidate(source, authorId);
       return { candidate: { files: [file(source)] }, evidence: { ...binding, candidateFingerprint: made.fingerprint, note: 'drafted' } };
@@ -60,11 +60,11 @@ function adapters({ authorId = 'author.one', source = BASE_TEXT, events = [], mu
     evidence: { ...binding, baseCandidateFingerprint: current.fingerprint, note: 'unchanged' },
   }));
   return {
-    authorizeContext: { async authorize({ task, binding }) { events.push('authorize'); return passAuthorize(task, binding); } },
+    authorizeContext: { async authorize({ binding }) { events.push('authorize'); return passAuthorize(binding); } },
     author,
     staticChecks: { async check({ task, candidate: current, binding }) { events.push('checks'); mutate?.({ task, candidate: current }); return checks(binding); } },
-    tests: { async run({ candidate: current, binding }) { events.push('tests'); return tests(binding); } },
-    reviewers: [{ id: 'reviewer.one', async review({ candidate: current, binding }) { events.push('review'); return review(binding, 'reviewer.one'); } }],
+    tests: { async run({ binding }) { events.push('tests'); return tests(binding); } },
+    reviewers: [{ id: 'reviewer.one', async review({ binding }) { events.push('review'); return review(binding, 'reviewer.one'); } }],
   };
 }
 
@@ -285,7 +285,7 @@ test('async timeout and synchronous clock advancement are timed out before later
 
   let now = 0;
   const advanced = adapters();
-  advanced.authorizeContext.authorize = async ({ binding }) => { now = 100; return passAuthorize(makeTask(), binding); };
+  advanced.authorizeContext.authorize = async ({ binding }) => { now = 100; return passAuthorize(binding); };
   const syncTimed = await runWorkflow(makeTask('edit', { policy: { repairBudget: 0, totalDeadlineMs: 50, requiredReviewers: 1, requireReportStore: false } }), { adapters: advanced, clock: () => now });
   assert.equal(syncTimed.outcome, 'TIMED_OUT');
 });
@@ -758,7 +758,7 @@ test('required timed-out reports are stored with a fresh signal and deadline', a
       runSignal = signal;
       if (timeout === 'async') return new Promise(() => {});
       now = 15;
-      return passAuthorize(task, binding);
+      return passAuthorize(binding);
     };
     const report = await runWorkflow(task, {
       adapters: host, ...(timeout === 'clock' ? { clock: () => now } : {}),
@@ -888,7 +888,7 @@ test('optional terminal storage retains the run deadline and cancellation signal
     if (outcome === 'CANCELLED') controller.abort();
     let now = 0, calls = 0;
     const host = adapters();
-    host.authorizeContext.authorize = ({ binding }) => { now = 15; return passAuthorize(task, binding); };
+    host.authorizeContext.authorize = ({ binding }) => { now = 15; return passAuthorize(binding); };
     const report = await runWorkflow(task, {
       adapters: host, signal: controller.signal, clock: () => now, storeTimeoutMs: 100,
       reportStore: { store() { calls += 1; } },

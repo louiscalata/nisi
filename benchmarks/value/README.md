@@ -10,7 +10,7 @@ Use Node.js 22 or newer and clone a release tag from v0.2.1 onward (the v0.2.0
 tag predates these benchmark files):
 
 ```bash
-git clone --branch v0.3.1 --depth 1 https://github.com/louiscalata/nisi.git
+git clone --branch v0.3.3 --depth 1 https://github.com/louiscalata/nisi.git
 cd nisi
 ```
 
@@ -25,8 +25,7 @@ node --test tests/value-benchmark.test.mjs tests/value-interop.test.mjs
 
 The three benchmark commands write a source manifest, raw JSON results and a Markdown report.
 Existing output directories are refused. The benchmark sources are source-checkout
-tools, excluded from the packaged runtime's file list. The canonical development
-roadmap is `roadmap.md` at the repository root.
+tools, excluded from the packaged runtime's file list.
 
 | Question | What runs | What the result can establish |
 |---|---|---|
@@ -39,9 +38,9 @@ roadmap is `roadmap.md` at the repository root.
 The handwritten scheduler shares Nisi task/candidate validation and hashing. It
 provides a competent scheduling comparison, not a fully independent competing
 library. The one-shot arm differs in repair budget, so better recovery is not
-attributed uniquely to Nisi. A tie is useful: it shows which controls a host can
-reuse rather than maintaining another implementation. Development time saved
-requires a separate integration study.
+attributed uniquely to Nisi. A tie identifies workflow controls a host can reuse
+instead of maintaining its own implementation. Development time saved requires
+a separate integration study.
 
 The [local pilot result and raw rows](results/README.md) show the difference
 between a direct draft and a checked repair path under one configuration. The

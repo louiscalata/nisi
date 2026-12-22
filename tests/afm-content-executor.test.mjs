@@ -12,98 +12,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
-import { canonicalizeJSONV1 } from '../canonical/canonical-json-v1.mjs';
-import { createContentConsent } from '../gate/content-consent.mjs';
+import { consent, sha, temporaryRoots, write } from './helpers/content-fixtures.mjs';
+import { stubProbe, writeProbe } from './helpers/afm-probe.mjs';
 import { createAFMContentExecutor } from '../gate/afm-content-executor.mjs';
-import { afmStubLaunches, registerAFMStub, restoreAFMStubLauncher } from './afm-stub-launcher.mjs';
+import { afmStubLaunches, restoreAFMStubLauncher } from './afm-stub-launcher.mjs';
 
 test.after(restoreAFMStubLauncher);
 
-// Every temp folder a test makes is removed after the file finishes, so a run
-// does not leave dozens of directories behind (observed on Windows and macOS).
-const created = [];
-const track = dir => { created.push(dir); return dir; };
-test.after(() => { for (const dir of created) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* best effort */ } } });
-
-const sha = b => createHash('sha256').update(b).digest('hex');
+const { tempRoot } = temporaryRoots('afm-content-');
 const packet = Buffer.from('{"kind":"nisi-request-v1"}', 'utf8');
 
-function tempRoot() {
-  return track(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'afm-content-'))));
-}
-
-function grantBytes(scopeRoot, overrides = {}) {
-  const value = {
-    kind: 'nisi-content-consent-v1', schemaVersion: 1, generation: 1,
-    grantId: 'test.grant', consentClass: 'WRITTEN_DECLARATION',
-    scopeRoot, allowedKinds: ['json', 'text'], maxContentBytes: 4096,
-    maxAdvisoryChars: 256, lifetimeMs: 60000,
-    destination: 'ON_DEVICE_APPLE_FOUNDATION_MODELS_ONLY',
-    networkEgress: false, contentPersisted: false, transcriptPersisted: false,
-    ...overrides,
-  };
-  return Buffer.from(canonicalizeJSONV1(Buffer.from(JSON.stringify(value), 'utf8')).canonical, 'utf8');
-}
-
-function consent(scopeRoot, overrides) {
-  const made = createContentConsent(grantBytes(scopeRoot, overrides), { clock: () => Date.now() });
-  assert.equal(made.ok, true, made.code);
-  return made;
-}
-
-/** A stand-in for the probe: same framing, same evidence shape. `mutate` is a
- *  JavaScript expression applied to the evidence object before it is emitted,
- *  which is how the negative cases forge dishonest evidence. */
-function stubProbe(mutate = '', { marker = null, extra = '', output = 'JSON.stringify(evidence)', register = true } = {}) {
-  const dir = track(fs.mkdtempSync(path.join(os.tmpdir(), 'afm-stub-')));
-  const file = path.join(dir, 'stub');
-  const body = `#!${process.execPath}
-const fs = require('fs'), crypto = require('crypto');
-const sha = b => crypto.createHash('sha256').update(b).digest('hex');
-const all = fs.readFileSync(0);
-const nl = all.indexOf(10);
-const header = JSON.parse(all.subarray(0, nl).toString('utf8'));
-const content = all.subarray(nl + 1);
-${marker ? `fs.writeFileSync(${JSON.stringify(marker)}, 'spawned');` : ''}
-${extra}
-let advisory = ('A bounded advisory reading of ' + header.kind + ' content.').slice(0, header.maxAdvisoryChars);
-const evidence = {
-  schemaVersion: 1, status: 'PASS', evidenceClass: 'CONSENTED_CONTENT_ADVISORY_READING',
-  consentDigest: header.consentDigest, contentSha256: sha(content),
-  contentBytes: content.length, kind: header.kind,
-  promptSha256: sha(Buffer.from('File kind: ' + header.kind + '\\n\\n' + new TextDecoder('utf-8', {fatal:true}).decode(content), 'utf8')),
-  advisory, advisoryChars: advisory.length,
-  advisorySha256: sha(Buffer.from(advisory, 'utf8')),
-  modelParticipation: 'PARTICIPATED', modelIdentityStatus: 'MODEL_ID_NOT_EXPOSED_BY_API',
-  route: 'system-on-device-requested', quiescent: true,
-  contentPersisted: false, transcriptPersisted: false, networkEgress: false,
-  externalToolsEnabled: false, acceptanceAuthorityGranted: false,
-  limitationCodes: ['ADVISORY_READING_NON_AUTHORIZING', 'NO_ACCEPTANCE_OR_CERTIFICATION'],
-};
-${mutate}
-process.stdout.write(${output});
-`;
-  fs.writeFileSync(file, body, { mode: 0o755 });
-  if (register) registerAFMStub(file);
-  return { file, sha: sha(fs.readFileSync(file)), dir };
-}
-
 function childFailureProbe(script) {
-  const dir = track(fs.mkdtempSync(path.join(os.tmpdir(), 'afm-stub-')));
-  const file = path.join(dir, 'stub');
-  fs.writeFileSync(file, `#!${process.execPath}\nprocess.stdin.resume();\nprocess.stdin.on('end', () => { ${script} });\n`,
-    { mode: 0o755 });
-  registerAFMStub(file);
-  return { file, sha: sha(fs.readFileSync(file)), dir };
-}
-
-function write(root, name, text) {
-  const file = path.join(root, name);
-  fs.writeFileSync(file, text, 'utf8');
-  return file;
+  return writeProbe(tempRoot(), `#!${process.execPath}\nprocess.stdin.resume();\nprocess.stdin.on('end', () => { ${script} });\n`);
 }
 
 function build(stub, grant, items, timeoutMs = 10000) {
@@ -113,7 +34,7 @@ function build(stub, grant, items, timeoutMs = 10000) {
 test('construction refuses anything outside the closed option set', () => {
   const root = tempRoot();
   const { grant } = consent(root);
-  const stub = stubProbe();
+  const stub = stubProbe(tempRoot());
   const items = { 't.1': { filePath: write(root, 'a.json', '{}'), kind: 'json' } };
   assert.equal(createAFMContentExecutor('nope').code, 'CONFIGURATION_REFUSED');
   assert.equal(createAFMContentExecutor({ binary: stub.file, binarySHA256: stub.sha, grant, items, model: 'x' }).code,
@@ -130,7 +51,7 @@ test('construction refuses anything outside the closed option set', () => {
 
 test('no grant is refusal, not a permissive default', () => {
   const root = tempRoot();
-  const stub = stubProbe();
+  const stub = stubProbe(tempRoot());
   const items = { 't.1': { filePath: write(root, 'a.json', '{}'), kind: 'json' } };
   assert.equal(createAFMContentExecutor({ binary: stub.file, binarySHA256: stub.sha, items }).code, 'CONSENT_REQUIRED');
   assert.equal(createAFMContentExecutor({ binary: stub.file, binarySHA256: stub.sha, grant: {}, items }).code,
@@ -144,7 +65,7 @@ test('a consented item is read and answered, and only digests come back', async 
   const root = tempRoot();
   const { grant, consentDigest } = consent(root);
   const marker = path.join(root, 'spawned.marker');
-  const stub = stubProbe('', { marker });
+  const stub = stubProbe(tempRoot(), { marker });
   const file = write(root, 'a.json', '{"hello":"world"}');
   const made = build(stub, grant, { 't.1': { filePath: file, kind: 'json' } });
   assert.equal(made.ok, true);
@@ -173,8 +94,8 @@ test('an unregistered script still reports a real Windows spawn refusal',
   { skip: process.platform !== 'win32' }, async () => {
     const root = tempRoot();
     const { grant } = consent(root);
-    stubProbe(); // Install the shim so this test exercises its pass-through branch.
-    const stub = stubProbe('', { register: false });
+    stubProbe(tempRoot()); // Install the shim so this test exercises its pass-through branch.
+    const stub = stubProbe(tempRoot(), { register: false });
     const made = build(stub, grant, { 't.1': { filePath: write(root, 'a.json', '{}'), kind: 'json' } });
     assert.equal(made.ok, true, made.code);
     const out = await made.execute(packet, { taskId: 't.1' });
@@ -187,7 +108,7 @@ test('an unregistered script still reports a real Windows spawn refusal',
 test('the same content under the same grant answers with the same digest', async () => {
   const root = tempRoot();
   const { grant } = consent(root);
-  const stub = stubProbe();
+  const stub = stubProbe(tempRoot());
   const items = {
     't.1': { filePath: write(root, 'a.json', '{"same":1}'), kind: 'json' },
     't.2': { filePath: write(root, 'b.json', '{"same":1}'), kind: 'json' },
@@ -205,7 +126,7 @@ test('a request with no declared content never reaches a process', async () => {
   const root = tempRoot();
   const marker = path.join(root, 'spawned.marker');
   const { grant } = consent(root);
-  const stub = stubProbe('', { marker });
+  const stub = stubProbe(tempRoot(), { marker });
   const made = build(stub, grant, { 't.1': { filePath: write(root, 'a.json', '{}'), kind: 'json' } });
   const out = await made.execute(packet, { taskId: 't.unknown' });
   assert.equal(out.ok, false);
@@ -219,7 +140,7 @@ test('content the grant refuses never reaches a process', async () => {
   const outside = tempRoot();
   const marker = path.join(root, 'spawned.marker');
   const { grant } = consent(root);
-  const stub = stubProbe('', { marker });
+  const stub = stubProbe(tempRoot(), { marker });
   const link = path.join(root, 'escape.json');
   fs.symlinkSync(write(outside, 'secret.json', '{"secret":true}'), link);
   const made = build(stub, grant, {
@@ -248,7 +169,7 @@ test('revocation stops the executor immediately and terminally', async () => {
   const root = tempRoot();
   const marker = path.join(root, 'spawned.marker');
   const { grant } = consent(root);
-  const stub = stubProbe('', { marker });
+  const stub = stubProbe(tempRoot(), { marker });
   const made = build(stub, grant, { 't.1': { filePath: write(root, 'a.json', '{}'), kind: 'json' } });
   assert.equal((await made.execute(packet, { taskId: 't.1' })).ok, true);
   assert.equal(fs.existsSync(marker), true);
@@ -261,10 +182,20 @@ test('revocation stops the executor immediately and terminally', async () => {
   assert.equal(fs.existsSync(marker), false);
 });
 
-test('evidence that claims authority is refused rather than interpreted', async () => {
+async function assertEvidenceRefused(cases) {
   const root = tempRoot();
   const file = write(root, 'a.json', '{"a":1}');
-  const cases = [
+  for (const [mutate, cause] of cases) {
+    const { grant } = consent(root);
+    const made = build(stubProbe(tempRoot(), { mutate }), grant, { 't.1': { filePath: file, kind: 'json' } });
+    assert.equal((await made.execute(packet, { taskId: 't.1' })).ok, false, mutate);
+    assert.equal(made.refusals()[0].cause, cause, mutate);
+    assert.deepEqual(made.readings(), [], mutate);
+  }
+}
+
+test('evidence that claims authority is refused rather than interpreted', async () => {
+  await assertEvidenceRefused([
     ['evidence.acceptanceAuthorityGranted = true;', 'BOUNDARY_VIOLATED'],
     ['evidence.networkEgress = true;', 'BOUNDARY_VIOLATED'],
     ['evidence.contentPersisted = true;', 'BOUNDARY_VIOLATED'],
@@ -278,59 +209,32 @@ test('evidence that claims authority is refused rather than interpreted', async 
     ['evidence.limitationCodes = [];', 'EVIDENCE_LIMITATIONS'],
     ['delete evidence.route;', 'EVIDENCE_SCHEMA'],
     ['evidence.extra = 1;', 'EVIDENCE_SCHEMA'],
-  ];
-  for (const [mutate, cause] of cases) {
-    const { grant } = consent(root);
-    const stub = stubProbe(mutate);
-    const made = build(stub, grant, { 't.1': { filePath: file, kind: 'json' } });
-    const out = await made.execute(packet, { taskId: 't.1' });
-    assert.equal(out.ok, false, mutate);
-    assert.equal(made.refusals()[0].cause, cause, mutate);
-    assert.deepEqual(made.readings(), [], mutate);
-  }
+  ]);
 });
 
 test('evidence about different content, or a different grant, is refused', async () => {
-  const root = tempRoot();
-  const file = write(root, 'a.json', '{"a":1}');
-  const cases = [
+  await assertEvidenceRefused([
     ['evidence.contentSha256 = sha(Buffer.from("other","utf8"));', 'CONTENT_DIGEST_MISMATCH'],
     ['evidence.consentDigest = "b".repeat(64);', 'CONSENT_DIGEST_MISMATCH'],
     ['evidence.contentBytes = content.length + 1;', 'CONTENT_BYTES_MISMATCH'],
     ['evidence.kind = "text";', 'CONTENT_KIND_MISMATCH'],
-  ];
-  for (const [mutate, cause] of cases) {
-    const { grant } = consent(root);
-    const stub = stubProbe(mutate);
-    const made = build(stub, grant, { 't.1': { filePath: file, kind: 'json' } });
-    assert.equal((await made.execute(packet, { taskId: 't.1' })).ok, false, mutate);
-    assert.equal(made.refusals()[0].cause, cause, mutate);
-  }
+  ]);
 });
 
 test('an advisory over the granted cap, or one that does not match its digest, is refused', async () => {
-  const root = tempRoot();
-  const file = write(root, 'a.json', '{"a":1}');
-  const cases = [
+  await assertEvidenceRefused([
     ['evidence.advisory = "y".repeat(300); evidence.advisoryChars = 300; evidence.advisorySha256 = sha(Buffer.from(evidence.advisory,"utf8"));',
       'ADVISORY_OVER_CAP'],
     ['evidence.advisory = "tampered";', 'EVIDENCE_ADVISORY'],
     ['evidence.advisorySha256 = "c".repeat(64);', 'ADVISORY_DIGEST'],
     ['evidence.advisoryChars = 3;', 'EVIDENCE_ADVISORY'],
-  ];
-  for (const [mutate, cause] of cases) {
-    const { grant } = consent(root);
-    const stub = stubProbe(mutate);
-    const made = build(stub, grant, { 't.1': { filePath: file, kind: 'json' } });
-    assert.equal((await made.execute(packet, { taskId: 't.1' })).ok, false, mutate);
-    assert.equal(made.refusals()[0].cause, cause, mutate);
-  }
+  ]);
 });
 
 test('the binary is re-verified before every launch', async () => {
   const root = tempRoot();
   const { grant } = consent(root);
-  const stub = stubProbe();
+  const stub = stubProbe(tempRoot());
   const made = build(stub, grant, { 't.1': { filePath: write(root, 'a.json', '{}'), kind: 'json' } });
   assert.equal((await made.execute(packet, { taskId: 't.1' })).ok, true);
   fs.appendFileSync(stub.file, '\n// swapped after review\n');
@@ -373,7 +277,7 @@ test('an aborted run is refused and leaves no reading behind', async () => {
 test('a request that is not bytes is refused before the grant is consulted', async () => {
   const root = tempRoot();
   const { grant } = consent(root);
-  const stub = stubProbe();
+  const stub = stubProbe(tempRoot());
   const made = build(stub, grant, { 't.1': { filePath: write(root, 'a.json', '{}'), kind: 'json' } });
   assert.equal((await made.execute('not bytes', { taskId: 't.1' })).ok, false);
   assert.equal((await made.execute(Buffer.alloc(0), { taskId: 't.1' })).ok, false);
@@ -382,27 +286,19 @@ test('a request that is not bytes is refused before the grant is consulted', asy
 });
 
 test('every field of the evidence reader is load-bearing, not decorative', async () => {
-  const root = tempRoot();
-  const file = write(root, 'a.json', '{"a":1}');
   // Each mutation removes exactly one check's reason to exist. If any of these
   // passed, the corresponding line in readEvidence could be deleted unnoticed.
-  const cases = [
+  await assertEvidenceRefused([
     ['evidence.modelIdentityStatus = "MODEL_ID_KNOWN";', 'MODEL_IDENTITY'],
     ['evidence.schemaVersion = 2;', 'EVIDENCE_STATUS'],
     ['evidence.promptSha256 = "not-a-digest";', 'EVIDENCE_DIGESTS'],
-  ];
-  for (const [mutate, cause] of cases) {
-    const { grant } = consent(root);
-    const made = build(stubProbe(mutate), grant, { 't.1': { filePath: file, kind: 'json' } });
-    assert.equal((await made.execute(packet, { taskId: 't.1' })).ok, false, mutate);
-    assert.equal(made.refusals()[0].cause, cause, mutate);
-  }
+  ]);
 });
 
 test('the answer digest binds the request bytes, not only the content', async () => {
   const root = tempRoot();
   const { grant } = consent(root);
-  const made = build(stubProbe(), grant, { 't.1': { filePath: write(root, 'a.json', '{"a":1}'), kind: 'json' } });
+  const made = build(stubProbe(tempRoot()), grant, { 't.1': { filePath: write(root, 'a.json', '{"a":1}'), kind: 'json' } });
   const a = await made.execute(Buffer.from('request-one', 'utf8'), { taskId: 't.1' });
   const b = await made.execute(Buffer.from('request-two', 'utf8'), { taskId: 't.1' });
   assert.equal(a.ok, true); assert.equal(b.ok, true);
@@ -413,7 +309,7 @@ test('the answer digest binds the request bytes, not only the content', async ()
 
 test('pre-aborted and malformed contexts resolve to refusals without admission or spawn', async () => {
   const root = tempRoot(), marker = path.join(root, 'spawned.marker');
-  const { grant } = consent(root), stub = stubProbe('', { marker });
+  const { grant } = consent(root), stub = stubProbe(tempRoot(), { marker });
   const made = build(stub, grant, { task: { filePath: write(root, 'input.txt', 'safe'), kind: 'text' } });
   for (const context of [null, [], false, 1, 'task', { taskId: 'task', signal: {} }]) {
     assert.equal((await made.execute(packet, context)).ok, false);
@@ -428,7 +324,7 @@ test('pre-aborted and malformed contexts resolve to refusals without admission o
 
 test('abort during listener registration prevents spawning', async () => {
   const root = tempRoot(), marker = path.join(root, 'spawned.marker');
-  const { grant } = consent(root), stub = stubProbe('', { marker });
+  const { grant } = consent(root), stub = stubProbe(tempRoot(), { marker });
   const made = build(stub, grant, { task: { filePath: write(root, 'input.txt', 'safe'), kind: 'text' } });
   const controller = new AbortController(), original = controller.signal.addEventListener.bind(controller.signal);
   controller.signal.addEventListener = (...args) => { original(...args); controller.abort(); };
@@ -447,7 +343,7 @@ test('evidence refuses malformed UTF-8, duplicate keys, wrong prompts and malfor
     { output: "JSON.stringify(evidence).slice(0,-1) + ',\"status\":\"FAIL\"}'", cause: 'EVIDENCE_REFUSED' },
   ];
   for (const fixture of cases) {
-    const { grant } = consent(root), stub = stubProbe(fixture.mutate || '', { output: fixture.output });
+    const { grant } = consent(root), stub = stubProbe(tempRoot(), fixture);
     const made = build(stub, grant, { task: { filePath: file, kind: 'text' } });
     assert.equal((await made.execute(packet, { taskId: 'task' })).ok, false, JSON.stringify(fixture));
     assert.equal(made.refusals().at(-1).cause, fixture.cause, JSON.stringify(fixture));
@@ -458,7 +354,7 @@ test('evidence refuses malformed UTF-8, duplicate keys, wrong prompts and malfor
 test('zero advisory cap, UTF-8 BOM and frozen item mappings follow the native contract', async () => {
   const root = tempRoot(), originalFile = write(root, 'input.txt', Buffer.from('\ufeffsafe'));
   const { grant } = consent(root, { maxAdvisoryChars: 0 });
-  const stub = stubProbe(), items = { task: { filePath: originalFile, kind: 'text' } };
+  const stub = stubProbe(tempRoot()), items = { task: { filePath: originalFile, kind: 'text' } };
   const made = build(stub, grant, items);
   items.task.filePath = path.join(root, 'does-not-exist');
   delete items.task;
@@ -474,7 +370,7 @@ test('zero advisory cap, UTF-8 BOM and frozen item mappings follow the native co
 
 test('thrown consent-adapter details never enter refusal results', async () => {
   const root = tempRoot(), marker = path.join(root, 'spawned.marker');
-  const stub = stubProbe('', { marker });
+  const stub = stubProbe(tempRoot(), { marker });
   const grant = { admitContent() { throw new Error('CONSENT_UNEXPECTED_DETAIL'); } };
   const made = build(stub, grant, { task: { filePath: '/unused', kind: 'text' } });
 
