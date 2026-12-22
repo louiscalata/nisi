@@ -13,6 +13,7 @@
 // and neither the key nor the response body ever appears in an error or a log.
 
 import https from 'node:https';
+import { signalJudges } from './jev-signal-judges.mjs';
 
 const ENDPOINT = 'https://api.typesafe.ai/v1/systemone';
 const DEFAULT_MODEL = 'jev-latest';
@@ -79,11 +80,19 @@ function hostedFetch(url, { method = 'POST', headers = {}, body, signal } = {}, 
 export const JEV_API_KEY_ENV = KEY_ENV;
 
 async function readBounded(response, cap, signal) {
+  // An abort that already happened does not fire a listener added afterwards,
+  // so a stalled body would keep the timer until something else stops it.
+  if (signal?.aborted) {
+    try { Promise.resolve(response?.body?.cancel?.()).catch(() => {}); } catch { /* ignore */ }
+    fail('JEV_UNAVAILABLE');
+  }
   if (!response?.body?.getReader) fail('JEV_RESPONSE_INVALID');
   const reader = response.body.getReader(); const chunks = []; let total = 0;
   const cancel = () => { try { Promise.resolve(reader.cancel()).catch(() => {}); } catch { /* keep the original cause */ } };
-  signal.addEventListener('abort', cancel, { once: true });
   try {
+    if (signal.aborted) { cancel(); fail('JEV_UNAVAILABLE'); }
+    signal.addEventListener('abort', cancel, { once: true });
+    if (signal.aborted) { cancel(); fail('JEV_UNAVAILABLE'); }
     while (true) {
       const part = await reader.read();
       if (part.done) break;
@@ -118,18 +127,33 @@ export function createJevJudge({ apiKey, model = DEFAULT_MODEL, timeoutMs = 60_0
   if (fetchImpl !== undefined && typeof fetchImpl !== 'function') fail('JEV_UNAVAILABLE');
   if (request !== undefined && typeof request !== 'function') fail('JEV_UNAVAILABLE');
   const transport = fetchImpl ?? ((url, init) => hostedFetch(url, init, request));
-  return async function judge({ state, questions } = {}) {
+  const judge = async ({ state, questions } = {}, signal) => {
     if (!isRecord(state) || !isRecord(questions) || Object.keys(questions).length === 0) fail('JEV_REQUEST_INVALID');
     const body = JSON.stringify({ model, state, questions });
     if (Buffer.byteLength(body, 'utf8') > MAX_REQUEST_BYTES) fail('JEV_REQUEST_TOO_LARGE');
+    // A cancelled run must not send anything.
+    if (signal?.aborted) fail('JEV_UNAVAILABLE');
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+    // The host stops waiting on its own signal. Cancel this request too, or the timer keeps the process alive.
+    const onHostAbort = () => controller.abort();
+    if (signal instanceof AbortSignal) signal.addEventListener('abort', onHostAbort, { once: true });
+    let onStop;
+    const interrupted = new Promise((_, reject) => {
+      onStop = () => reject(unavailable());
+      if (controller.signal.aborted) onStop();
+      else controller.signal.addEventListener('abort', onStop, { once: true });
+    });
+    interrupted.catch(() => {});
     try {
       let response;
       try {
-        response = await transport(ENDPOINT, { method: 'POST', redirect: 'error', signal: controller.signal,
-          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', accept: 'application/json' }, body });
+        const pending = Promise.resolve(transport(ENDPOINT, { method: 'POST', redirect: 'error', signal: controller.signal,
+          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', accept: 'application/json' }, body }));
+        // After an abort nobody reads a late response, so release its body.
+        pending.then(late => { if (controller.signal.aborted) return late?.body?.cancel?.(); }).catch(() => {});
+        response = await Promise.race([pending, interrupted]);
       } catch { fail(timedOut ? 'JEV_TIMEOUT' : 'JEV_UNAVAILABLE'); }
       if (!response?.ok) {
         try { Promise.resolve(response?.body?.cancel?.()).catch(() => {}); } catch { /* ignore */ }
@@ -137,12 +161,24 @@ export function createJevJudge({ apiKey, model = DEFAULT_MODEL, timeoutMs = 60_0
         fail(status === 401 || status === 403 ? 'JEV_AUTH_FAILED' : status === 429 ? 'JEV_RATE_LIMITED' : 'JEV_HTTP_ERROR');
       }
       let text;
-      try { text = await readBounded(response, MAX_RESPONSE_BYTES, controller.signal); }
+      try {
+        // cancel() can leave read() pending. The same abort that stops the transport
+        // has to settle this wait too, or the timer stays armed.
+        const pendingBody = readBounded(response, MAX_RESPONSE_BYTES, controller.signal);
+        pendingBody.catch(() => {});
+        text = await Promise.race([pendingBody, interrupted]);
+      }
       catch (error) { fail(timedOut ? 'JEV_TIMEOUT' : typeof error?.code === 'string' && error.code.startsWith('JEV_') ? error.code : 'JEV_UNAVAILABLE'); }
       let parsed;
       try { parsed = JSON.parse(text); } catch { fail('JEV_RESPONSE_INVALID'); }
       if (!isRecord(parsed) || typeof parsed.model !== 'string' || !isRecord(parsed.answers)) fail('JEV_RESPONSE_INVALID');
       return { model: parsed.model, answers: parsed.answers };
-    } finally { clearTimeout(timer); }
+    } finally {
+      clearTimeout(timer);
+      controller.signal.removeEventListener('abort', onStop);
+      if (signal instanceof AbortSignal) signal.removeEventListener('abort', onHostAbort);
+    }
   };
+  signalJudges.add(judge);
+  return judge;
 }

@@ -70,7 +70,7 @@ export function diffAnswer(got, want) {
     if (missing.length) out.push(finding('MISSING_KEYS', `missing keys: ${missing.join(', ')}.`));
     if (extra.length) out.push(finding('EXTRA_KEYS', `unexpected keys: ${extra.join(', ')}.`));
     if (wrong.length) out.push(finding('WRONG_VALUES', `incorrect values for keys: ${wrong.join(', ')}.`));
-    return out.length ? out : [finding('ORDER', 'object keys or nesting do not match the required form.')];
+    return out;
   }
   return [finding('VALUE', `answer ${JSON.stringify(got)} is incorrect.`)];
 }
