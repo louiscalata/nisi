@@ -171,3 +171,9 @@ test('a built-in client passed as a function is cancelled with the review', asyn
   assert.equal(requestSignal.aborted, true);
   assert.equal((await review).evidence.reason, 'JEV_UNAVAILABLE');
 });
+
+test('a task with only acceptance criteria can be planned', async () => {
+  const judge = async request => answer(request.questions, { plan: { choice: 'direct', confidence: 0.9 }, underspecified: { noul: 0.1 } });
+  const plan = await planWithJev({ acceptanceCriteria: ['Return the exact integer sum.'] }, { judge });
+  assert.equal(plan.plan, 'direct');
+});

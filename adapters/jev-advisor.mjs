@@ -85,7 +85,11 @@ async function ask(judge, state, questions, signal) {
 
 const taskState = task => {
   if (!isRecord(task) || !Array.isArray(task.acceptanceCriteria)) fail('JEV_TASK_INVALID');
-  return { task: { taskId: task.taskId, mode: task.mode, language: task.language, allowedFiles: task.allowedFiles, acceptanceCriteria: task.acceptanceCriteria } };
+  const summary = { acceptanceCriteria: task.acceptanceCriteria };
+  for (const key of ['taskId', 'mode', 'language', 'allowedFiles']) {
+    if (task[key] !== undefined) summary[key] = task[key];
+  }
+  return { task: summary };
 };
 
 // Pre-analysis: does this task need the model to reason, and is it answerable as written?
