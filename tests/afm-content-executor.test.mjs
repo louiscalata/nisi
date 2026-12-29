@@ -379,3 +379,18 @@ test('thrown consent-adapter details never enter refusal results', async () => {
   assert.equal(JSON.stringify(made.refusals()).includes('UNEXPECTED_DETAIL'), false);
   assert.equal(fs.existsSync(marker), false);
 });
+
+test('a grant revoked while the probe runs yields no reading', async () => {
+  const root = tempRoot();
+  const { grant } = consent(root);
+  const stub = stubProbe(tempRoot());
+  const file = write(root, 'a.json', '{"hello":"world"}');
+  const made = createAFMContentExecutor({ binary: stub.file, binarySHA256: stub.sha, grant,
+    items: { 't.1': { filePath: file, kind: 'json' } }, timeoutMs: 10_000 });
+  assert.equal(made.ok, true);
+  const pending = made.execute(packet, { taskId: 't.1' });
+  grant.revoke(); // the gate has already admitted the file and the probe is in flight
+  assert.equal((await pending).ok, false);
+  assert.equal(made.refusals().at(-1).cause, 'CONSENT_CONSENT_REVOKED');
+  assert.equal(made.readings().length, 0);
+});

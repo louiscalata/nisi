@@ -210,6 +210,10 @@ export function createAFMContentExecutor(options) {
         });
         const input = Buffer.concat([Buffer.from(header + '\n', 'utf8'), admitted.bytes]);
         const run = await runProbe(binary, input, timeoutMs, signal);
+        // Revocation is immediate: a grant that stopped being live while the
+        // probe ran yields no reading.
+        const after = grant.status();
+        if (after.live !== true) return refuse(`CONSENT_${after.refusalIfNotLive}`, taskId);
         if (run.code !== 'OK') return refuse(run.code, taskId);
 
         const { evidence, sha256: evidenceSha256 } = readEvidence(run.raw, admitted);
