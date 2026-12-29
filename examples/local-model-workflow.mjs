@@ -40,7 +40,7 @@ export async function runLocalModelExample({ endpoint, authorModel, reviewerMode
       'Create retry-config.json as a JSON object with exactly maxRetries, retryDelayMs, and backoff.',
       'maxRetries must equal 3, retryDelayMs must equal 250, and backoff must equal "exponential".',
     ],
-    policy: { repairBudget: 1, totalDeadlineMs: timeoutMs, requiredReviewers: 1, requireReportStore: false },
+    policy: { repairBudget: 1, totalDeadlineMs: Math.min(86_400_000, timeoutMs * 4), requiredReviewers: 1, requireReportStore: false },
   };
   const parse = candidate => JSON.parse(canonicalizeJSONV1(Buffer.from(candidate.files[0].content, 'utf8')).canonical);
   const report = await runWorkflow(task, { adapters: {
