@@ -95,9 +95,14 @@ function config(input) {
 // while retaining JSON's number/string grammar and supporting one explicit code fence.
 function strictJSON(source) {
   if (typeof source !== 'string' || source.length === 0 || source.length > 16 * 1024 * 1024) fail('LOCAL_CHAT_JSON_INVALID');
-  let text = source.replace(/^[ \t\r\n]+|[ \t\r\n]+$/gu, '');
-  const fence = /^```(?:json)?[ \t\r\n]*([\s\S]*?)[ \t\r\n]*```$/iu.exec(text);
-  if (fence) text = fence[1];
+  const isSpace = c => c === ' ' || c === '\t' || c === '\r' || c === '\n';
+  const trim = s => { let a = 0, b = s.length; while (a < b && isSpace(s[a])) a += 1; while (b > a && isSpace(s[b - 1])) b -= 1; return s.slice(a, b); };
+  let text = trim(source);
+  if (text.length >= 6 && text.startsWith('```') && text.endsWith('```')) {
+    let inner = text.slice(3, -3);
+    if (inner.slice(0, 4).toLowerCase() === 'json') inner = inner.slice(4);
+    text = trim(inner);
+  }
   const scalar = /(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/uy;
   let index = 0;
   const ws = () => { while ([' ', '\t', '\r', '\n'].includes(text[index])) index += 1; };
@@ -210,8 +215,7 @@ async function call(state, payload, operation, receipts, transform) {
   const started = performance.now();
   let stopCode = null, requestSha256 = null, reportedModel = null, usage = null;
   const stop = code => { if (stopCode === null) { stopCode = code; controller.abort(); } };
-  const timer = setTimeout(() => stop('LOCAL_CHAT_TIMEOUT'), state.timeoutMs);
-  const upstream = payload.signal;
+  let timer, upstream;
   const abort = () => stop('ABORTED');
   const metadata = () => ({schemaVersion: 1, operation, adapterId: state.id,
     requestedModel: state.model, runId: bound?.runId ?? null,
@@ -219,7 +223,10 @@ async function call(state, payload, operation, receipts, transform) {
     inputCandidateFingerprint: bound?.candidateFingerprint ?? null, requestedMaxOutputTokens: state.maxOutputTokens,
     requestSha256, elapsedMs: Math.round(performance.now() - started)});
   try {
+    if (!isRecord(payload)) fail('LOCAL_CHAT_UNAVAILABLE');
+    upstream = payload.signal;
     if (upstream !== undefined && !(upstream instanceof AbortSignal)) fail('LOCAL_CHAT_SIGNAL_INVALID');
+    timer = setTimeout(() => stop('LOCAL_CHAT_TIMEOUT'), state.timeoutMs);
     upstream?.addEventListener('abort', abort, { once: true });
     if (upstream?.aborted) abort();
     if (stopCode) fail(stopCode);
@@ -259,6 +266,7 @@ async function call(state, payload, operation, receipts, transform) {
     let usageError;
     try {
       if (envelope.usage !== undefined) {
+        if (!isRecord(envelope.usage)) fail('LOCAL_CHAT_USAGE_INVALID');
         const {prompt_tokens: promptTokens, completion_tokens: completionTokens, total_tokens: totalTokens} = envelope.usage;
         if (![promptTokens, completionTokens, totalTokens].every(value => Number.isSafeInteger(value) && value >= 0) ||
             promptTokens + completionTokens !== totalTokens) fail('LOCAL_CHAT_USAGE_INVALID');
