@@ -6,11 +6,11 @@
 
 Nisi runs one coding task through draft, checks, tests, separate review and bounded repair, and returns a report. It does not apply the files.
 
-**Version:** v0.3.3. Requires Node.js 22 or newer on macOS, Linux or Windows. Apache-2.0. [Website](https://fortheloveof.studio/code/nisi/) · [Release archive, checksums and vendor-sync manifest](https://github.com/louiscalata/nisi/releases/tag/v0.3.3).
+**Version:** v0.3.3. Requires Node.js 22 or newer on macOS, Linux or Windows. [Website](https://fortheloveof.studio/code/nisi/) · [Release archive, checksums and vendor-sync manifest](https://github.com/louiscalata/nisi/releases/tag/v0.3.3).
 
 ## Quick start
 
-Nisi needs Node.js 22 or newer and has no runtime dependencies, so the release archive runs as it is; nothing needs to be installed. On macOS or Linux:
+Nisi has no runtime dependencies, so the release archive runs as it is; nothing needs to be installed. On macOS or Linux:
 
 ```bash
 mkdir nisi-0.3.3 && cd nisi-0.3.3
@@ -45,16 +45,6 @@ To work from source instead, run `git clone --branch v0.3.3 --depth 1 https://gi
 
 To use Nisi in another project, [pin and sync a GitHub release](https://github.com/louiscalata/nisi/blob/main/docs/consuming.md).
 
-## Jev pre- and post-analysis
-
-Jev is TypeSafe's hosted System One model. Pass `judge: 'typesafe'` to use the built-in client or supply your own judge function. Creating a reviewer sends nothing. With the key set and no judge, `planWithJev` rejects and `createJevReviewer` throws `JEV_JUDGE_REQUIRED`. Each prints one notice to stderr and sends nothing. The harder-task runner requires `--judge typesafe` or a judge module for Jev planning or review.
-
-**Pre-analysis** (`planWithJev`) asks whether the task needs the model to reason (`reason` or `direct`) and whether the task is missing information. The default map gives `direct` tasks `reasoningEffort: 'none'` and 1,024 output tokens, and `reason` tasks 4,096 tokens. That choice is a setting, not evidence that the setting is better.
-
-**Post-analysis** (`createJevReviewer`) records Jev's probability that the candidate meets every acceptance criterion. By default the review passes, and it still uses one of the task's required-reviewer slots. `gate: true` fails the review when the probability is below `threshold` (default 0.5) and sends the candidate to repair. If the judge throws or returns an invalid answer, the run ends `BLOCKED` with `REVIEW_UNAVAILABLE`.
-
-A historical v0.3.0 single-run result from 2026-11-07, on `qwen3.8-27b`, found that the Jev plan matched the adapter defaults (14 of 16) and showed no demonstrated gain in accuracy or speed. On 31 labeled answers from those runs, Jev's ranking was too weak to gate a run (AUC 0.78). That is not a current measurement. The raw files and caveats are in [Local models and Jev](https://github.com/louiscalata/nisi/blob/main/docs/local-models.md#jev-pre--and-post-analysis-optional).
-
 ## How it works
 
 An **adapter** is a callback object you supply that connects one role to your tool or model. A **candidate** is a snapshot of the changed file names and their complete contents, not a patch. Nisi validates everything an adapter returns.
@@ -66,28 +56,36 @@ An **adapter** is a callback object you supply that connects one role to your to
 5. A failed check, test or review sends the candidate back to the author for repair, within the repair budget. The repaired candidate returns to step 3 and must pass fresh checks, tests and review.
 6. The run ends with an outcome (`COMPLETED`, `FAILED`, `BLOCKED`, `CANCELLED`, `TIMED_OUT`, `REPAIR_LIMIT` or `NO_PROGRESS`) and a report. Cancellation, a deadline, missing evidence or a repeated candidate also end it.
 
-Nisi never writes the files; your application decides whether to apply the candidate. In review mode you supply the candidate and Nisi skips drafting and repair. The full flow diagram is in [Architecture](https://github.com/louiscalata/nisi/blob/main/docs/architecture.md#execution-flow).
+Your application decides whether to apply the candidate. In review mode you supply the candidate and Nisi skips drafting and repair. The full flow diagram is in [Architecture](https://github.com/louiscalata/nisi/blob/main/docs/architecture.md#execution-flow).
+
+## Jev pre- and post-analysis
+
+Jev is TypeSafe's hosted System One model. In v0.3.3, the built-in client runs only when you select it explicitly: pass `judge: 'typesafe'`, or supply your own `judge` function. Creating a reviewer sends nothing. With the key set and no judge, `planWithJev` rejects and `createJevReviewer` throws `JEV_JUDGE_REQUIRED`; each prints one notice to stderr and sends nothing. The harder-task runner requires `--judge typesafe` or a judge module for Jev planning or review.
+
+**Pre-analysis** (`planWithJev`) asks whether the task needs the model to reason (`reason` or `direct`) and whether the task is missing information. The default map gives `direct` tasks `reasoningEffort: 'none'` and 1,024 output tokens, and `reason` tasks 4,096 tokens. That choice is a setting, not evidence that the setting is better.
+
+**Post-analysis** (`createJevReviewer`) records Jev's probability that the candidate meets every acceptance criterion. By default the review passes, and it still uses one of the task's required-reviewer slots. `gate: true` fails the review when the probability is below `threshold` (default 0.5) and sends the candidate to repair. If the judge throws or returns an invalid answer, the run ends `BLOCKED` with `REVIEW_UNAVAILABLE`.
 
 ## Check a journal on your machine
 
-Real run journals are not in this repository. Point the checker at a directory or one file. It reads locally and prints counts, sha256 and reason codes.
+The optional run journal is a hash-chained record of a run. Real run journals are not in this repository. Point `validate` at a directory or one file; it reads locally and prints counts, sha256 and reason codes.
 
 ```bash
 node package/bin/nisi.mjs validate --data-dir /absolute/path/to/your/nisi-data
 node package/bin/nisi.mjs validate --journal /absolute/path/to/journal.jsonl
 ```
 
-In a source checkout, run `node bin/nisi.mjs validate` or `scripts/validate-real-data.sh` with the same flags (`scripts/validate-real-data.sh --smoke` checks only the synthetic `fixtures/sample-data/`). `verified: true` on a journal means the hash chain matches the file, not that the events happened or that a signature was checked.
+In a source checkout, run `node bin/nisi.mjs validate` or `scripts/validate-real-data.sh` with the same flags (`scripts/validate-real-data.sh --smoke` checks only the synthetic `fixtures/sample-data/`).
 
 ## Limits
 
-- **Scope.** The CLI runs two fixed demonstrations and `validate`. It does not run your repository. `demo` calls no model. `local-model` needs a loopback chat server that you run, an endpoint and two different model names. Neither command runs model-generated code or changes a repository.
+- **Scope.** The CLI runs two fixed demonstrations (`demo` and `local-model`) and `validate`. It does not run your repository. `local-model` needs a loopback chat server that you run, an endpoint and two different model names. Neither demonstration runs model-generated code or changes a repository.
 - **Distribution.** Nisi is not on the npm registry. The archive installs no models and starts no model server.
 - **Trust.** Nisi checks what your callbacks report. It cannot see what they did. `COMPLETED` does not authorize applying files or shipping.
 - **Generated code.** If you run generated code, isolate it.
-- **Run journal.** The optional run journal is a hash-chained record of a run. Its `verified: true` means internal consistency, not authenticity.
-- **Data sent to Jev.** In v0.3.3, the built-in client is used only when you select it explicitly (`judge: 'typesafe'`, or `--judge typesafe` in the harder-task runner). The key alone prints one line and sends nothing. If you do opt in, planning sends the task's id, mode, language, allowed file names and acceptance criteria. Review also sends the candidate's file contents and whether the tests passed. A supplied `judge` function controls its own transmission.
-- **Jev as reviewer.** By default it passes, yet counts as a required reviewer. A failing judge blocks the run. The measured ranking was too weak to use as a gate. See the section above.
+- **Run journal.** `verified: true` means the hash chain matches the file (internal consistency), not that the events happened or that a signature was checked (authenticity).
+- **Data sent to Jev.** When you opt in to the built-in client, planning sends the task's id, mode, language, allowed file names and acceptance criteria. Review also sends the candidate's file contents and whether the tests passed. A supplied `judge` function controls its own transmission.
+- **Jev evidence.** A historical v0.3.0 single-run result from 2026-11-07, on `qwen3.8-27b`, found that the Jev plan matched the adapter defaults (14 of 16) and showed no demonstrated gain in accuracy or speed. On 31 labeled answers from those runs, Jev's ranking was too weak to gate a run (AUC 0.78). That is not a current measurement. The raw files and caveats are in [Local models and Jev](https://github.com/louiscalata/nisi/blob/main/docs/local-models.md#jev-pre--and-post-analysis-optional).
 - **Not measured.** The benchmarks are integration checks, not accuracy estimates. The local pilot used one loaded model and 12 tasks, and Nisi tied a handwritten checked loop.
 
 ## Verification
