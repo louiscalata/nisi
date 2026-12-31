@@ -60,7 +60,7 @@ Your application decides whether to apply the candidate. In review mode you supp
 
 ## Jev pre- and post-analysis
 
-Jev is TypeSafe's hosted System One model. In v0.3.3, the built-in client runs only when you select it explicitly: pass `judge: 'typesafe'`, or supply your own `judge` function. Creating a reviewer sends nothing. With the key set and no judge, `planWithJev` rejects and `createJevReviewer` throws `JEV_JUDGE_REQUIRED`; each prints one notice to stderr and sends nothing. The harder-task runner requires `--judge typesafe` or a judge module for Jev planning or review.
+Jev is TypeSafe's hosted System One model. In v0.3.3, the built-in client runs only when you pass `judge: 'typesafe'`. You can supply your own `judge` function instead. Creating a reviewer sends nothing. With the key set and no judge, `planWithJev` rejects and `createJevReviewer` throws `JEV_JUDGE_REQUIRED`; each prints one notice to stderr and sends nothing. The harder-task runner requires `--judge typesafe` or a judge module for Jev planning or review.
 
 **Pre-analysis** (`planWithJev`) asks whether the task needs the model to reason (`reason` or `direct`) and whether the task is missing information. The default map gives `direct` tasks `reasoningEffort: 'none'` and 1,024 output tokens, and `reason` tasks 4,096 tokens. That choice is a setting, not evidence that the setting is better.
 
