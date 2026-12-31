@@ -156,7 +156,7 @@ export function createAFMContentExecutor(options) {
     const { binary, binarySHA256, grant, items, timeoutMs = 60000 } = config;
     if (typeof binary !== 'string' || !path.isAbsolute(binary) || !isHex64(binarySHA256)) return fail('BINARY_ARGUMENTS');
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 50 || timeoutMs > 120000) return fail('DEADLINE_ARGUMENT');
-    if (!grant || typeof grant.admitContent !== 'function') return fail('CONSENT_REQUIRED');
+    if (typeof grant?.admitContent !== 'function' || typeof grant.status !== 'function') return fail('CONSENT_REQUIRED');
     if (items === null || typeof items !== 'object' || Array.isArray(items)) return fail('ITEMS_REFUSED');
     let fixedItems;
     try {
@@ -210,6 +210,10 @@ export function createAFMContentExecutor(options) {
         });
         const input = Buffer.concat([Buffer.from(header + '\n', 'utf8'), admitted.bytes]);
         const run = await runProbe(binary, input, timeoutMs, signal);
+        // Revocation is immediate: a grant that stopped being live while the
+        // probe ran yields no reading.
+        const after = grant.status();
+        if (after.live !== true) return refuse(`CONSENT_${after.refusalIfNotLive}`, taskId);
         if (run.code !== 'OK') return refuse(run.code, taskId);
 
         const { evidence, sha256: evidenceSha256 } = readEvidence(run.raw, admitted);

@@ -56,6 +56,9 @@ test('no grant is refusal, not a permissive default', () => {
   assert.equal(createAFMContentExecutor({ binary: stub.file, binarySHA256: stub.sha, items }).code, 'CONSENT_REQUIRED');
   assert.equal(createAFMContentExecutor({ binary: stub.file, binarySHA256: stub.sha, grant: {}, items }).code,
     'CONSENT_REQUIRED');
+  // Revocation is read through status(), so a grant without it is refused here, not at every request.
+  assert.equal(createAFMContentExecutor({ binary: stub.file, binarySHA256: stub.sha,
+    grant: { admitContent() {} }, items }).code, 'CONSENT_REQUIRED');
   const { grant } = consent(root);
   assert.equal(createAFMContentExecutor({ binary: stub.file, binarySHA256: stub.sha, grant, items: {} }).code,
     'ITEMS_REFUSED');
@@ -371,11 +374,26 @@ test('zero advisory cap, UTF-8 BOM and frozen item mappings follow the native co
 test('thrown consent-adapter details never enter refusal results', async () => {
   const root = tempRoot(), marker = path.join(root, 'spawned.marker');
   const stub = stubProbe(tempRoot(), { marker });
-  const grant = { admitContent() { throw new Error('CONSENT_UNEXPECTED_DETAIL'); } };
+  const grant = { status: () => ({ live: true }), admitContent() { throw new Error('CONSENT_UNEXPECTED_DETAIL'); } };
   const made = build(stub, grant, { task: { filePath: '/unused', kind: 'text' } });
 
   assert.equal((await made.execute(packet, { taskId: 'task' })).ok, false);
   assert.deepEqual(made.refusals(), [{ taskId: 'task', cause: 'EVIDENCE_REFUSED' }]);
   assert.equal(JSON.stringify(made.refusals()).includes('UNEXPECTED_DETAIL'), false);
   assert.equal(fs.existsSync(marker), false);
+});
+
+test('a grant revoked while the probe runs yields no reading', async () => {
+  const root = tempRoot();
+  const { grant } = consent(root);
+  const stub = stubProbe(tempRoot());
+  const file = write(root, 'a.json', '{"hello":"world"}');
+  const made = createAFMContentExecutor({ binary: stub.file, binarySHA256: stub.sha, grant,
+    items: { 't.1': { filePath: file, kind: 'json' } }, timeoutMs: 10_000 });
+  assert.equal(made.ok, true);
+  const pending = made.execute(packet, { taskId: 't.1' });
+  grant.revoke(); // the gate has already admitted the file and the probe is in flight
+  assert.equal((await pending).ok, false);
+  assert.equal(made.refusals().at(-1).cause, 'CONSENT_CONSENT_REVOKED');
+  assert.equal(made.readings().length, 0);
 });
