@@ -10,7 +10,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { basename, dirname, isAbsolute, parse, relative, resolve, sep } from 'node:path';
 import { reopen } from './run-journal-v1.mjs';
-import { readSerializedJournal, writeSerializedJournal } from './run-journal-store-v1.mjs';
+import { MAX_READ_BYTES, readSerializedJournal, writeSerializedJournal } from './run-journal-store-v1.mjs';
 
 export const ANCHOR_SCHEMA = 'nisi-journal-anchor-v1';
 export const MAX_ANCHOR_BYTES = 4096;
@@ -507,6 +507,8 @@ export const writeAnchoredJournal = guarded(options => {
     const report = reopen(serialized, context.expectations).report;
     if (report.status !== 'COMPLETE') return refused('JOURNAL_NOT_COMPLETE', { cause: report.reason });
   }
+  const bytes = Buffer.byteLength(serialized, 'utf8');
+  if (bytes > (context.maxBytes ?? MAX_READ_BYTES)) return refused('FILE_TOO_LARGE');
 
   // Step 1: the anchor and the journal it describes must agree.
   const found = readAnchor(fs, anchorPath);
@@ -554,7 +556,7 @@ export const writeAnchoredJournal = guarded(options => {
     const again = readAnchor(fs, anchorPath);
     durable = durable && synced && again.found === true && again.bytes.equals(onDisk)
       && readJournal(context).description?.fileSha256 === current.fileSha256;
-    return { status: 'UNCHANGED', committed: false, durable, generation: current.generation, sha256: next.fileSha256, bytes: Buffer.byteLength(serialized, 'utf8') };
+    return { status: 'UNCHANGED', committed: false, durable, generation: current.generation, sha256: next.fileSha256, bytes };
   }
 
   // Step 3: the continuity check.

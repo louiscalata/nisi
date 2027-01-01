@@ -112,6 +112,25 @@ function pendingFixture(t) {
 }
 const withFs = (f, hooks) => ({ ...f.ctx, fs: makeFs(hooks) });
 
+test('the anchored writer refuses an oversized UTF-8 extension before changing either file', t => {
+  const f = fixture(t);
+  const journal = createRunJournal(config());
+  const initial = journal.serialize(100);
+  wrote(put(f, initial));
+  const anchorBefore = realFs.readFileSync(f.anchorPath);
+  journal.append(entry('entry-a', { payload: 'café' }), 100);
+  const extended = journal.serialize(100);
+  const maxBytes = Buffer.byteLength(extended) - 1;
+
+  assert.deepEqual(put(f, extended, { maxBytes }), { status: 'REFUSED', reason: 'FILE_TOO_LARGE' });
+  assert.equal(journalText(f), initial);
+  assert.deepEqual(realFs.readFileSync(f.anchorPath), anchorBefore);
+  verdict(check(f, { maxBytes }), 'OK');
+
+  wrote(put(f, extended, { maxBytes: maxBytes + 1 }));
+  verdict(check(f, { maxBytes: maxBytes + 1 }), 'OK');
+});
+
 test('01 rollback to an older complete copy is ROLLED_BACK and the store alone still reads it', t => {
   const f = fixture(t);
   const { older, current } = twoStates();
